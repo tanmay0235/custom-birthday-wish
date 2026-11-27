@@ -5,11 +5,10 @@ import { useMicBlow } from '../../hooks/useMicBlow';
 import { ApiError, createWish, updateProgress } from '../../services/api';
 import type { CandleBlowMethod } from '../../types/api';
 import {
-  isSoundMuted,
   playCandleExtinguishSound,
   playLanternIgniteChime,
-  toggleSoundMuted,
 } from '../../utils/soundEffects';
+import { SoundToggleButton } from '../ui/SoundToggleButton';
 import { BirthdayCakeSvg } from '../visuals/BirthdayCakeSvg';
 import { FramedPortrait, type PortraitLightingMode } from '../visuals/FramedPortrait';
 import { KathmanduSkyCanvas } from '../visuals/KathmanduSkyCanvas';
@@ -99,7 +98,6 @@ export function TwilightCeremonyStage({
   const [blowProgress, setBlowProgress] = useState<number>(0);
   const [isHolding, setIsHolding] = useState<boolean>(false);
   const [isMicBlowing, setIsMicBlowing] = useState<boolean>(false);
-  const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const progressRef = useRef<number>(0);
@@ -279,10 +277,6 @@ export function TwilightCeremonyStage({
     }, IGNITION_BLOOM_MS);
   }
 
-  function handleToggleSound(): void {
-    setMuted(toggleSoundMuted());
-  }
-
   const showingCake =
     step === 'make_wish' || step === 'blow_candles' || step === 'candles_out';
   const candlesExtinguished = step !== 'make_wish' && step !== 'blow_candles';
@@ -365,47 +359,8 @@ export function TwilightCeremonyStage({
         warmGlow={warmGlowActive}
       />
 
-      {/* Corner Sound Mute/Unmute Toggle */}
-      <div className="fixed right-4 top-4 z-40 sm:right-6 sm:top-6">
-        <button
-          type="button"
-          onClick={handleToggleSound}
-          aria-pressed={!muted}
-          aria-label={muted ? 'Unmute ceremony sound effects' : 'Mute ceremony sound effects'}
-          className="flex items-center gap-2 rounded-full border border-brass-400/30 bg-twilight-950/65 px-3.5 py-2 text-xs font-medium tracking-wider text-brass-200/90 backdrop-blur-md transition hover:border-brass-300/60 hover:bg-twilight-900/80 focus:outline-none focus:ring-2 focus:ring-brass-400/50"
-        >
-          {muted ? (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 text-brass-300/65"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5L6 9H2v6h4l5 4V5z" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 text-brass-300"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5L6 9H2v6h4l5 4V5z" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          )}
-          <span className="uppercase">{muted ? 'Muted' : 'Sound'}</span>
-        </button>
-      </div>
+      {/* Compact icon-only sound mute/unmute toggle */}
+      <SoundToggleButton />
 
       {/* Upper Night-Sky Poetic Narrative & Final Blessing Layer */}
       <header className="relative z-20 mx-auto flex w-full max-w-3xl flex-col items-center px-5 pt-10 text-center sm:pt-12">

@@ -2,11 +2,10 @@ import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import {
-  isSoundMuted,
   playFestivePopSound,
   playGrandRevealChime,
-  toggleSoundMuted,
 } from '../../utils/soundEffects';
+import { SoundToggleButton } from '../ui/SoundToggleButton';
 
 export interface StageRevealTransitionProps {
   readonly onProceedToCake: () => void;
@@ -118,7 +117,6 @@ function fireSprinkleShower(): void {
  */
 export function StageRevealTransition({ onProceedToCake }: StageRevealTransitionProps) {
   const [revealStep, setRevealStep] = useState<RevealStep>('step_a');
-  const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
 
   useEffect(() => {
     const burstTimer = window.setTimeout(() => {
@@ -131,10 +129,6 @@ export function StageRevealTransition({ onProceedToCake }: StageRevealTransition
     };
   }, []);
 
-  function handleToggleSound(): void {
-    setMuted(toggleSoundMuted());
-  }
-
   function handleStepAClick(): void {
     playFestivePopSound();
     fireSprinkleShower();
@@ -143,47 +137,8 @@ export function StageRevealTransition({ onProceedToCake }: StageRevealTransition
 
   return (
     <div className="sanctuary-backdrop relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4 py-12 sm:px-6">
-      {/* Sound mute/unmute toggle */}
-      <div className="fixed right-4 top-4 z-40 sm:right-6 sm:top-6">
-        <button
-          type="button"
-          onClick={handleToggleSound}
-          aria-pressed={!muted}
-          aria-label={muted ? 'Unmute celebration sound effects' : 'Mute celebration sound effects'}
-          className="flex items-center gap-2 rounded-full border border-brass-400/25 bg-twilight-900/75 px-3.5 py-2 text-xs font-medium tracking-wider text-brass-200/90 backdrop-blur-md transition hover:border-brass-300/50 hover:bg-twilight-850/90 focus:outline-none focus:ring-2 focus:ring-brass-400/50"
-        >
-          {muted ? (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 text-brass-300/65"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5L6 9H2v6h4l5 4V5z" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 text-brass-300"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5L6 9H2v6h4l5 4V5z" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          )}
-          <span className="uppercase">{muted ? 'Muted' : 'Sound'}</span>
-        </button>
-      </div>
+      {/* Compact icon-only sound mute/unmute toggle */}
+      <SoundToggleButton />
 
       {/* Expanding radial golden light bloom behind the stage */}
       <motion.div

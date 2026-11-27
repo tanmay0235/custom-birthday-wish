@@ -3,12 +3,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, verifyAnswers } from '../../services/api';
 import type { PublicRiddle, QuestionId, SubmittedAnswer } from '../../types/api';
 import {
-  isSoundMuted,
   playSealErrorThud,
   playSealFollowUpChime,
   playSealUnlockChime,
-  toggleSoundMuted,
 } from '../../utils/soundEffects';
+import { SoundToggleButton } from '../ui/SoundToggleButton';
 import { SealEmblem, type SealVisualState } from '../visuals/SealEmblem';
 
 interface ActiveFollowUp {
@@ -82,7 +81,6 @@ export function ThreeQuestionLock({ questions, onUnlocked }: ThreeQuestionLockPr
   const [followUp, setFollowUp] = useState<ActiveFollowUp | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showHint, setShowHint] = useState<boolean>(false);
-  const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
   const [burstKey, setBurstKey] = useState<number>(0);
   const [pulseKey, setPulseKey] = useState<number>(0);
 
@@ -159,11 +157,6 @@ export function ThreeQuestionLock({ questions, onUnlocked }: ThreeQuestionLockPr
       inputRef.current?.focus();
       inputRef.current?.select();
     }, 620);
-  }
-
-  function handleToggleSound(): void {
-    const nextMuted = toggleSoundMuted();
-    setMuted(nextMuted);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -296,47 +289,8 @@ export function ThreeQuestionLock({ questions, onUnlocked }: ThreeQuestionLockPr
         ))}
       </div>
 
-      {/* Sound mute/unmute toggle in top-right corner */}
-      <div className="fixed right-4 top-4 z-30 sm:right-6 sm:top-6">
-        <button
-          type="button"
-          onClick={handleToggleSound}
-          aria-pressed={!muted}
-          aria-label={muted ? 'Unmute sanctuary sound effects' : 'Mute sanctuary sound effects'}
-          className="group flex items-center gap-2 rounded-full border border-brass-400/25 bg-twilight-900/70 px-3.5 py-2 text-xs font-medium tracking-wider text-brass-200/90 backdrop-blur-md transition hover:border-brass-300/50 hover:bg-twilight-850/85 hover:text-brass-200 focus:outline-none focus:ring-2 focus:ring-brass-400/50"
-        >
-          {muted ? (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 text-brass-300/65"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5L6 9H2v6h4l5 4V5z" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 text-brass-300"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5L6 9H2v6h4l5 4V5z" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          )}
-          <span className="uppercase">{muted ? 'Muted' : 'Sound'}</span>
-        </button>
-      </div>
+      {/* Compact icon-only sound mute/unmute toggle */}
+      <SoundToggleButton />
 
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center">
         {/* 3-Seal Constellation Stepper Header */}
