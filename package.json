@@ -1,0 +1,12 @@
+{
+  "name": "custom-birthday-wish",
+  "private": true,
+  "description": "Full-stack interactive birthday web application monorepo (/client and /server)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "typecheck:server": "npm --prefix server run typecheck",
+    "build:server": "npm --prefix server run build",
+    "build:client": "npm --prefix client run build"
+  }
+}

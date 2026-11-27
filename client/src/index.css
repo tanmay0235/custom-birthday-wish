@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #060813;
+  }
+
+  /* Keep browser autofill consistent with the dark twilight input aesthetic */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f6efe2;
+    -webkit-box-shadow: 0 0 0 1000px rgba(13, 18, 36, 0.92) inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+}
+
+.sanctuary-backdrop {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(44, 58, 108, 0.34), transparent 70%),
+    radial-gradient(ellipse 48% 36% at 80% 85%, rgba(164, 114, 46, 0.14), transparent 70%),
+    radial-gradient(ellipse 52% 40% at 15% 75%, rgba(92, 34, 58, 0.14), transparent 72%),
+    linear-gradient(180deg, #060813 0%, #0b1022 52%, #070a16 100%);
+}
