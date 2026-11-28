@@ -4,6 +4,7 @@ import type {
   CountdownStatus,
   CreateWishData,
   CreateWishPayload,
+  InitSessionData,
   ProgressData,
   PublicRiddle,
   SubmittedAnswer,
@@ -79,11 +80,24 @@ export async function fetchQuestions(): Promise<readonly PublicRiddle[]> {
   return data.questions;
 }
 
+export async function createSession(): Promise<InitSessionData> {
+  return requestJson<InitSessionData>('/api/session', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
 export async function verifyAnswers(
   answers: readonly SubmittedAnswer[],
+  sessionToken?: string | null,
 ): Promise<VerifyAnswersData> {
   return requestJson<VerifyAnswersData>('/api/verify-answers', {
     method: 'POST',
+    headers: sessionToken
+      ? {
+          Authorization: `Bearer ${sessionToken}`,
+        }
+      : undefined,
     body: JSON.stringify({ answers }),
   });
 }

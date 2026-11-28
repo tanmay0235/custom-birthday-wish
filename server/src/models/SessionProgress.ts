@@ -1,10 +1,11 @@
 import mongoose, { HydratedDocument, Model, Schema } from 'mongoose';
 
-export type SessionStage = 'candles' | 'lantern' | 'celebrated';
+export type SessionStage = 'riddles' | 'candles' | 'lantern' | 'celebrated';
 export type CandleBlowMethod = 'microphone' | 'manual_hold';
 
 export interface SessionMilestones {
-  riddlesPassedAt: Date;
+  celebrationStartedAt?: Date | null;
+  riddlesPassedAt: Date | null;
   candlesBlownAt: Date | null;
   lanternReleasedAt: Date | null;
 }
@@ -23,7 +24,8 @@ export type SessionProgressDocument = HydratedDocument<SessionProgressAttrs>;
 
 const milestonesSchema = new Schema<SessionMilestones>(
   {
-    riddlesPassedAt: { type: Date, required: true },
+    celebrationStartedAt: { type: Date, default: null },
+    riddlesPassedAt: { type: Date, default: null },
     candlesBlownAt: { type: Date, default: null },
     lanternReleasedAt: { type: Date, default: null },
   },
@@ -40,9 +42,9 @@ const sessionProgressSchema = new Schema<SessionProgressAttrs>(
     },
     currentStage: {
       type: String,
-      enum: ['candles', 'lantern', 'celebrated'],
+      enum: ['riddles', 'candles', 'lantern', 'celebrated'],
       required: true,
-      default: 'candles',
+      default: 'riddles',
     },
     milestones: {
       type: milestonesSchema,

@@ -55,11 +55,18 @@ export type VerifyAnswersData =
   | VerifyAnswersFollowUpResponse
   | VerifyAnswersUnlockedResponse;
 
-export type SessionStage = 'candles' | 'lantern' | 'celebrated';
+export type SessionStage = 'riddles' | 'candles' | 'lantern' | 'celebrated';
 export type CandleBlowMethod = 'microphone' | 'manual_hold';
 
+export interface InitSessionData {
+  readonly sessionToken: string;
+  readonly currentStage: SessionStage;
+  readonly expiresAt: string;
+}
+
 export interface SessionMilestones {
-  readonly riddlesPassedAt: string;
+  readonly celebrationStartedAt?: string | null;
+  readonly riddlesPassedAt: string | null;
   readonly candlesBlownAt: string | null;
   readonly lanternReleasedAt: string | null;
 }

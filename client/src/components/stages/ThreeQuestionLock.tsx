@@ -22,6 +22,7 @@ export interface Stage2UnlockedPayload {
 
 export interface ThreeQuestionLockProps {
   readonly questions: readonly PublicRiddle[];
+  readonly sessionToken?: string | null;
   readonly onUnlocked: (payload: Stage2UnlockedPayload) => void;
 }
 
@@ -70,7 +71,11 @@ const SEAL_ROMAN: Record<1 | 2 | 3, string> = {
   3: 'III',
 };
 
-export function ThreeQuestionLock({ questions, onUnlocked }: ThreeQuestionLockProps) {
+export function ThreeQuestionLock({
+  questions,
+  sessionToken,
+  onUnlocked,
+}: ThreeQuestionLockProps) {
   const orderedQuestions = [...questions].sort((a, b) => a.order - b.order);
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -191,7 +196,7 @@ export function ThreeQuestionLock({ questions, onUnlocked }: ThreeQuestionLockPr
     setErrorMessage(null);
 
     try {
-      const data = await verifyAnswers(progressivePayload);
+      const data = await verifyAnswers(progressivePayload, sessionToken);
 
       // Seal 3 playful two-step follow-up twist (e.g. Chocolate -> ask for second choice)
       if (!data.allPassed && data.requiresFollowUp) {

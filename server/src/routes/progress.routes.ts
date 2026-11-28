@@ -9,6 +9,7 @@ import { AppError } from '../utils/AppError';
 export const progressRouter = Router();
 
 const STAGE_ORDER: Record<SessionStage, number> = {
+  riddles: 0,
   candles: 1,
   lantern: 2,
   celebrated: 3,
@@ -29,7 +30,7 @@ progressRouter.get(
         data: {
           currentStage: session.currentStage,
           milestones: {
-            riddlesPassedAt: session.milestones.riddlesPassedAt.toISOString(),
+            riddlesPassedAt: session.milestones.riddlesPassedAt?.toISOString() ?? null,
             candlesBlownAt: session.milestones.candlesBlownAt?.toISOString() ?? null,
             lanternReleasedAt: session.milestones.lanternReleasedAt?.toISOString() ?? null,
           },
@@ -90,7 +91,7 @@ progressRouter.patch(
         data: {
           currentStage: session.currentStage,
           milestones: {
-            riddlesPassedAt: session.milestones.riddlesPassedAt.toISOString(),
+            riddlesPassedAt: session.milestones.riddlesPassedAt?.toISOString() ?? null,
             candlesBlownAt: session.milestones.candlesBlownAt?.toISOString() ?? null,
             lanternReleasedAt: session.milestones.lanternReleasedAt?.toISOString() ?? null,
           },

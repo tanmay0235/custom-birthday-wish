@@ -82,7 +82,7 @@ wishRouter.post(
             releasedAt: wish.releasedAt.toISOString(),
           },
           milestones: {
-            riddlesPassedAt: session.milestones.riddlesPassedAt.toISOString(),
+            riddlesPassedAt: session.milestones.riddlesPassedAt?.toISOString() ?? null,
             candlesBlownAt: session.milestones.candlesBlownAt?.toISOString() ?? null,
             lanternReleasedAt: session.milestones.lanternReleasedAt?.toISOString() ?? null,
           },

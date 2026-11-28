@@ -29,6 +29,71 @@ const verifyAnswersRateLimit = createRateLimiter({
   message: 'Too many seal unlock attempts. Pause for a moment and try again.',
 });
 
+const createSessionRateLimit = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+  message: 'Too many session initialization requests. Please pause a moment.',
+});
+
+function extractOptionalBearerToken(headerValue: string | undefined): string | null {
+  if (!headerValue) {
+    return null;
+  }
+  const parts = headerValue.trim().split(/\s+/);
+  if (parts.length !== 2) {
+    return null;
+  }
+  const [scheme, token] = parts;
+  if (!scheme || !token || scheme.toLowerCase() !== 'bearer') {
+    return null;
+  }
+  return token;
+}
+
+/**
+ * POST /api/session
+ * Initializes a persistent SessionProgress record once the midnight countdown
+ * has unlocked, allowing Stage 1 ("Let's Start the Celebration") to hand off
+ * a tracked session into Stage 2.
+ */
+authRouter.post(
+  '/session',
+  createSessionRateLimit,
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      assertUnlocked();
+
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + env.SESSION_TTL_HOURS * 60 * 60 * 1000);
+      const sessionToken = generateSessionToken();
+
+      await getSessionStore().createSession({
+        sessionToken,
+        currentStage: 'riddles',
+        milestones: {
+          celebrationStartedAt: now,
+          riddlesPassedAt: null,
+          candlesBlownAt: null,
+          lanternReleasedAt: null,
+        },
+        candleBlowMethod: null,
+        expiresAt,
+      });
+
+      res.status(201).json({
+        ok: true,
+        data: {
+          sessionToken,
+          currentStage: 'riddles',
+          expiresAt: expiresAt.toISOString(),
+        },
+      });
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+);
+
 /**
  * POST /api/verify-answers
  * Supports strict progressive seal verification: [q1], [q1, q2], or [q1, q2, q3].
@@ -128,19 +193,38 @@ authRouter.post(
 
       const now = new Date();
       const expiresAt = new Date(now.getTime() + env.SESSION_TTL_HOURS * 60 * 60 * 1000);
-      const sessionToken = generateSessionToken();
+      const store = getSessionStore();
 
-      await getSessionStore().createSession({
-        sessionToken,
-        currentStage: 'candles',
-        milestones: {
-          riddlesPassedAt: now,
-          candlesBlownAt: null,
-          lanternReleasedAt: null,
-        },
-        candleBlowMethod: null,
-        expiresAt,
-      });
+      // Upgrade the session initialized at Stage 1 if a valid Bearer token was supplied
+      const incomingToken = extractOptionalBearerToken(req.headers.authorization);
+      const existingSession = incomingToken ? await store.findByToken(incomingToken) : null;
+
+      let sessionToken: string;
+      let finalExpiresAt: Date;
+
+      if (existingSession && existingSession.expiresAt.getTime() > now.getTime()) {
+        existingSession.currentStage = 'candles';
+        existingSession.milestones.riddlesPassedAt = now;
+        existingSession.expiresAt = expiresAt;
+        await store.saveSession(existingSession);
+        sessionToken = existingSession.sessionToken;
+        finalExpiresAt = existingSession.expiresAt;
+      } else {
+        sessionToken = generateSessionToken();
+        finalExpiresAt = expiresAt;
+        await store.createSession({
+          sessionToken,
+          currentStage: 'candles',
+          milestones: {
+            celebrationStartedAt: now,
+            riddlesPassedAt: now,
+            candlesBlownAt: null,
+            lanternReleasedAt: null,
+          },
+          candleBlowMethod: null,
+          expiresAt,
+        });
+      }
 
       // Fire-and-forget: never block the user's unlock response on an external webhook
       void notifyPhone('All 3 birthday seals unlocked!');
@@ -152,7 +236,7 @@ authRouter.post(
           passedCount: RIDDLE_QUESTIONS.length,
           allPassed: true,
           sessionToken,
-          expiresAt: expiresAt.toISOString(),
+          expiresAt: finalExpiresAt.toISOString(),
         },
       });
     } catch (error: unknown) {
