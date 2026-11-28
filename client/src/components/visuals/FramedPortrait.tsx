@@ -67,7 +67,7 @@ export function FramedPortrait({ lighting, className = '' }: FramedPortraitProps
           />
 
           {/* Recessed Portrait Window */}
-          <div className="relative h-44 w-32 overflow-hidden rounded-[0.55rem] border border-brass-600/45 bg-twilight-950 shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)] sm:h-52 sm:w-40">
+          <div className="relative h-28 w-20 overflow-hidden rounded-[0.5rem] border border-brass-600/45 bg-twilight-950 shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)] sm:h-44 sm:w-32">
             <img
               src={birthdayGirlPhoto}
               alt="Framed birthday portrait"
@@ -104,7 +104,7 @@ export function FramedPortrait({ lighting, className = '' }: FramedPortraitProps
       {/* Brass easel base shadow resting on the terrace table */}
       <div
         aria-hidden="true"
-        className="mt-1.5 h-2.5 w-28 rounded-full bg-black/55 blur-sm sm:w-36"
+        className="mt-1 h-2 w-20 rounded-full bg-black/55 blur-sm sm:w-28"
       />
     </motion.figure>
   );

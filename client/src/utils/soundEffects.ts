@@ -517,3 +517,149 @@ export function playLanternIgniteChime(): void {
     osc.stop(start + note.durationSec + 0.05);
   }
 }
+
+/**
+ * Gritty phosphorus friction scratch followed by a brisk match-head ignition flare.
+ */
+export function playMatchScratchSound(): void {
+  if (mutedState) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+
+  // 1. Gritty friction-strip scrape (high-frequency modulated noise burst)
+  const scratchDuration = 0.22;
+  const scratchSamples = Math.floor(ctx.sampleRate * scratchDuration);
+  const scratchBuffer = ctx.createBuffer(1, scratchSamples, ctx.sampleRate);
+  const scratchData = scratchBuffer.getChannelData(0);
+  for (let i = 0; i < scratchSamples; i += 1) {
+    const t = i / scratchSamples;
+    const grain = 0.65 + 0.35 * Math.sin(i * 0.19);
+    const env = Math.sin(Math.PI * t);
+    scratchData[i] = (Math.random() * 2 - 1) * grain * env;
+  }
+
+  const scratchSrc = ctx.createBufferSource();
+  scratchSrc.buffer = scratchBuffer;
+
+  const scratchFilter = ctx.createBiquadFilter();
+  scratchFilter.type = 'bandpass';
+  scratchFilter.frequency.setValueAtTime(2200, now);
+  scratchFilter.frequency.exponentialRampToValueAtTime(4200, now + scratchDuration);
+  scratchFilter.Q.setValueAtTime(1.8, now);
+
+  const scratchGain = ctx.createGain();
+  scratchGain.gain.setValueAtTime(0.001, now);
+  scratchGain.gain.linearRampToValueAtTime(0.24, now + 0.03);
+  scratchGain.gain.exponentialRampToValueAtTime(0.0008, now + scratchDuration);
+
+  scratchSrc.connect(scratchFilter);
+  scratchFilter.connect(scratchGain);
+  scratchGain.connect(ctx.destination);
+  scratchSrc.start(now);
+  scratchSrc.stop(now + scratchDuration + 0.02);
+
+  // 2. Sudden sulfur flare-up whoosh right at the end of the swipe
+  const flareStart = now + 0.14;
+  const flareDuration = 0.28;
+  const flareSamples = Math.floor(ctx.sampleRate * flareDuration);
+  const flareBuffer = ctx.createBuffer(1, flareSamples, ctx.sampleRate);
+  const flareData = flareBuffer.getChannelData(0);
+  for (let i = 0; i < flareSamples; i += 1) {
+    const t = i / flareSamples;
+    flareData[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.8);
+  }
+
+  const flareSrc = ctx.createBufferSource();
+  flareSrc.buffer = flareBuffer;
+
+  const flareFilter = ctx.createBiquadFilter();
+  flareFilter.type = 'lowpass';
+  flareFilter.frequency.setValueAtTime(1100, flareStart);
+  flareFilter.frequency.exponentialRampToValueAtTime(260, flareStart + flareDuration);
+
+  const flareGain = ctx.createGain();
+  flareGain.gain.setValueAtTime(0.001, flareStart);
+  flareGain.gain.linearRampToValueAtTime(0.18, flareStart + 0.03);
+  flareGain.gain.exponentialRampToValueAtTime(0.0008, flareStart + flareDuration);
+
+  flareSrc.connect(flareFilter);
+  flareFilter.connect(flareGain);
+  flareGain.connect(ctx.destination);
+  flareSrc.start(flareStart);
+  flareSrc.stop(flareStart + flareDuration + 0.02);
+}
+
+/**
+ * Warm wick ignition bloom + golden sparkle chime when the lit match touches the candles.
+ */
+export function playCandleIgniteSound(): void {
+  if (mutedState) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+
+  // Soft warm wick flame catch
+  const puffDuration = 0.26;
+  const puffSamples = Math.floor(ctx.sampleRate * puffDuration);
+  const puffBuffer = ctx.createBuffer(1, puffSamples, ctx.sampleRate);
+  const puffData = puffBuffer.getChannelData(0);
+  for (let i = 0; i < puffSamples; i += 1) {
+    const t = i / puffSamples;
+    puffData[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t);
+  }
+
+  const puffSrc = ctx.createBufferSource();
+  puffSrc.buffer = puffBuffer;
+
+  const puffFilter = ctx.createBiquadFilter();
+  puffFilter.type = 'lowpass';
+  puffFilter.frequency.setValueAtTime(680, now);
+  puffFilter.frequency.exponentialRampToValueAtTime(220, now + puffDuration);
+
+  const puffGain = ctx.createGain();
+  puffGain.gain.setValueAtTime(0.001, now);
+  puffGain.gain.linearRampToValueAtTime(0.14, now + 0.04);
+  puffGain.gain.exponentialRampToValueAtTime(0.0008, now + puffDuration);
+
+  puffSrc.connect(puffFilter);
+  puffFilter.connect(puffGain);
+  puffGain.connect(ctx.destination);
+  puffSrc.start(now);
+  puffSrc.stop(now + puffDuration + 0.02);
+
+  // Warm glowing golden chime cascade as all 5 candles light up
+  const notes: readonly ChimePartial[] = [
+    { frequency: 523.25, delaySec: 0.04, durationSec: 0.85, peakGain: 0.1, type: 'sine' },
+    { frequency: 659.25, delaySec: 0.11, durationSec: 0.9, peakGain: 0.095, type: 'sine' },
+    { frequency: 783.99, delaySec: 0.18, durationSec: 1.0, peakGain: 0.09, type: 'sine' },
+    { frequency: 1046.5, delaySec: 0.26, durationSec: 1.15, peakGain: 0.065, type: 'triangle' },
+  ];
+
+  for (const note of notes) {
+    const start = now + note.delaySec;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = note.type;
+    osc.frequency.setValueAtTime(note.frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(note.peakGain, start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0005, start + note.durationSec);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + note.durationSec + 0.04);
+  }
+}

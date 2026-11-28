@@ -1,11 +1,17 @@
 import { motion } from 'framer-motion';
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 
 export interface BirthdayCakeSvgProps {
   /** Normalized 0..1 blow accumulation driving flame tilt, stretch, and dimming */
   readonly blowProgress: number;
+  /** Whether the candles are currently lit (false before match ignition) */
+  readonly lit?: boolean;
   readonly extinguished: boolean;
   readonly activeBlowing: boolean;
+  /** Pulses a warm target halo around the wicks while a lit match approaches */
+  readonly highlightWicks?: boolean;
+  /** Ref anchored to the candle-wick hitbox for matchbox intersection detection */
+  readonly wickZoneRef?: RefObject<HTMLDivElement>;
   readonly className?: string;
 }
 
@@ -36,33 +42,58 @@ const UPPER_PEARLS: readonly number[] = Array.from({ length: 11 }, (_, idx) => 1
  */
 export function BirthdayCakeSvg({
   blowProgress,
+  lit = true,
   extinguished,
   activeBlowing,
+  highlightWicks = false,
+  wickZoneRef,
   className = '',
 }: BirthdayCakeSvgProps) {
   const uid = useId().replace(/:/g, '');
   const clamped = Math.max(0, Math.min(1, blowProgress));
+  const flamesActive = lit && !extinguished;
 
   // Warmth dims organically as breath pushes flames toward extinguishing
-  const lightIntensity = extinguished ? 0 : Math.max(0.18, 1 - clamped * 0.78);
+  const lightIntensity = flamesActive ? Math.max(0.18, 1 - clamped * 0.78) : 0;
   const gustStrength = activeBlowing ? Math.min(1, clamped + 0.32) : clamped * 0.72;
 
   return (
     <div className={`relative flex items-center justify-center select-none ${className}`}>
+      {/* Invisible hitbox over the 5 candle wicks for lit-match intersection detection */}
+      <div
+        ref={wickZoneRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[12%] z-20 h-[26%] w-[54%] -translate-x-1/2 rounded-full"
+      >
+        {highlightWicks && !flamesActive && !extinguished && (
+          <motion.div
+            className="h-full w-full rounded-full border border-amber-300/60 bg-amber-300/15 blur-[2px]"
+            animate={{ scale: [0.92, 1.12, 0.92], opacity: [0.45, 0.95, 0.45] }}
+            transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        )}
+      </div>
+
       {/* Dynamic candlelight room halo projected behind the cake */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute -top-6 h-72 w-72 rounded-full blur-3xl sm:h-80 sm:w-80"
         animate={{
-          opacity: extinguished ? 0.12 : [lightIntensity * 0.65, lightIntensity * 0.85, lightIntensity * 0.68],
-          scale: extinguished ? 0.85 : activeBlowing ? [1, 0.94, 1.03, 0.96] : [0.98, 1.04, 0.99],
-          backgroundColor: extinguished
+          opacity: !flamesActive
+            ? 0.14
+            : [lightIntensity * 0.65, lightIntensity * 0.85, lightIntensity * 0.68],
+          scale: !flamesActive
+            ? 0.85
+            : activeBlowing
+              ? [1, 0.94, 1.03, 0.96]
+              : [0.98, 1.04, 0.99],
+          backgroundColor: !flamesActive
             ? 'rgba(116, 148, 212, 0.24)'
             : 'rgba(248, 190, 92, 0.42)',
         }}
         transition={
-          extinguished
-            ? { duration: 1.1, ease: 'easeOut' }
+          !flamesActive
+            ? { duration: 0.9, ease: 'easeOut' }
             : { duration: activeBlowing ? 0.32 : 2.6, repeat: Infinity, ease: 'easeInOut' }
         }
       />
@@ -74,7 +105,9 @@ export function BirthdayCakeSvg({
         aria-label={
           extinguished
             ? 'Birthday cake with extinguished candles and rising smoke wisps'
-            : 'Birthday cake with five glowing candles'
+            : flamesActive
+              ? 'Birthday cake with five glowing candles'
+              : 'Birthday cake with five unlit candles ready to be lit'
         }
       >
         <defs>
@@ -224,7 +257,7 @@ export function BirthdayCakeSvg({
             rx="78"
             ry="9.5"
             fill="#ffd685"
-            animate={{ opacity: extinguished ? 0 : lightIntensity * 0.28 }}
+            animate={{ opacity: !flamesActive ? 0 : lightIntensity * 0.28 }}
             transition={{ duration: 0.35 }}
           />
 
@@ -309,10 +342,11 @@ export function BirthdayCakeSvg({
                 />
               )}
 
-              {/* Live Flame (tilts, stretches, and flickers dynamically with blowProgress) */}
-              {!extinguished && (
+              {/* Live Flame (flares in on ignition, then tilts & stretches dynamically with blowProgress) */}
+              {flamesActive && (
                 <motion.g
                   style={{ originX: `${candle.x}px`, originY: `${wickTopY}px` }}
+                  initial={{ scale: 0, opacity: 0 }}
                   animate={{
                     rotate: activeBlowing
                       ? [tiltDeg - 6, tiltDeg + 9, tiltDeg - 3, tiltDeg + 6]
@@ -323,13 +357,30 @@ export function BirthdayCakeSvg({
                     scaleY: activeBlowing
                       ? [stretchY, stretchY * 1.12, stretchY * 0.88]
                       : [stretchY, stretchY * 1.05, stretchY * 0.97],
+                    scale: 1,
                     opacity: Math.max(0.28, 1 - clamped * 0.65),
                   }}
                   transition={{
-                    duration: activeBlowing ? 0.22 : 1.15,
-                    delay: candle.phaseDelay,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
+                    scale: { type: 'spring', stiffness: 260, damping: 16, delay: candle.phaseDelay * 0.8 },
+                    opacity: { duration: 0.25, delay: candle.phaseDelay * 0.6 },
+                    rotate: {
+                      duration: activeBlowing ? 0.22 : 1.15,
+                      delay: candle.phaseDelay,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    },
+                    scaleX: {
+                      duration: activeBlowing ? 0.22 : 1.15,
+                      delay: candle.phaseDelay,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    },
+                    scaleY: {
+                      duration: activeBlowing ? 0.22 : 1.15,
+                      delay: candle.phaseDelay,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    },
                   }}
                 >
                   {/* Soft radial flame halo */}

@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 
 export interface KathmanduSkyCanvasProps {
-  /** Triggers the hero paper sky lantern to ascend smoothly from the terrace into the stars */
+  /** Triggers the hero paper sky lantern to ascend and starts the continuous Firework Climax */
   readonly lanternReleased: boolean;
   /** Warms ambient floating embers when candles or lantern are lit */
   readonly warmGlow: boolean;
   readonly className?: string;
 }
+
+type FireworkPattern = 'peony_burst' | 'sparkler_trails' | 'willow_cascade';
 
 interface Star {
   xFrac: number;
@@ -47,15 +49,65 @@ interface DistantLantern {
   phase: number;
 }
 
+interface FireworkRocket {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  targetY: number;
+  color: string;
+  pattern: FireworkPattern;
+  trail: Array<{ x: number; y: number }>;
+}
+
+interface FireworkParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  drag: number;
+  gravity: number;
+  life: number;
+  maxLife: number;
+  radius: number;
+  color: string;
+  pattern: FireworkPattern;
+  twinklePhase: number;
+  trail: Array<{ x: number; y: number }>;
+}
+
+interface ValleyLight {
+  xFrac: number;
+  yOffsetPx: number;
+  radius: number;
+  phase: number;
+}
+
 const STAR_COLORS = ['#fff9ec', '#f6e2b8', '#dbeafe', '#fef3c7'];
+const FIREWORK_PALETTE = [
+  '#fde047', // radiant gold
+  '#f59e0b', // warm saffron
+  '#fb923c', // deep saffron-orange
+  '#f43f5e', // vibrant crimson
+  '#e11d48', // rich crimson
+  '#10b981', // jewel emerald
+  '#34d399', // bright emerald
+  '#f5c26b', // antique gold
+];
+const PATTERNS: readonly FireworkPattern[] = [
+  'peony_burst',
+  'sparkler_trails',
+  'willow_cascade',
+];
+
+const MAX_FIREWORK_PARTICLES = 420;
 
 function createStars(count: number): Star[] {
   const stars: Star[] = [];
   for (let i = 0; i < count; i += 1) {
     stars.push({
       xFrac: Math.random(),
-      // Concentrate stars mostly in the upper 74% sky dome
-      yFrac: Math.pow(Math.random(), 1.2) * 0.74,
+      yFrac: Math.pow(Math.random(), 1.2) * 0.72,
       radius: 0.65 + Math.random() * 1.55,
       baseAlpha: 0.25 + Math.random() * 0.65,
       twinkleSpeed: 0.8 + Math.random() * 2.2,
@@ -85,11 +137,95 @@ function createEmbers(width: number, height: number, count: number): FloatingEmb
 
 function createDistantLanterns(): DistantLantern[] {
   return [
-    { xFrac: 0.16, yFrac: 0.68, speedFrac: 0.0085, scale: 0.24, phase: 0.4 },
+    { xFrac: 0.16, yFrac: 0.66, speedFrac: 0.0085, scale: 0.24, phase: 0.4 },
     { xFrac: 0.29, yFrac: 0.56, speedFrac: 0.007, scale: 0.18, phase: 1.9 },
     { xFrac: 0.74, yFrac: 0.64, speedFrac: 0.009, scale: 0.22, phase: 3.1 },
     { xFrac: 0.86, yFrac: 0.54, speedFrac: 0.0065, scale: 0.16, phase: 4.5 },
   ];
+}
+
+function createValleyLights(count: number): ValleyLight[] {
+  const lights: ValleyLight[] = [];
+  for (let i = 0; i < count; i += 1) {
+    lights.push({
+      xFrac: 0.04 + Math.random() * 0.92,
+      yOffsetPx: 4 + Math.random() * 24,
+      radius: 0.8 + Math.random() * 1.1,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+  return lights;
+}
+
+/**
+ * Draws layered Himalayan / Kathmandu Valley mountain silhouettes along the lower
+ * sky horizon so fireworks burst cleanly above the peaks without obstructing
+ * the foreground terrace, lantern, or birthday blessing.
+ */
+function drawKathmanduMountains(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  valleyLights: readonly ValleyLight[],
+  timeSec: number,
+): void {
+  const horizonBase = height * 0.86;
+
+  // Far Himalayan snow-dusted ridge silhouette
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  ctx.lineTo(0, height * 0.74);
+  ctx.lineTo(width * 0.09, height * 0.68);
+  ctx.lineTo(width * 0.18, height * 0.73);
+  ctx.lineTo(width * 0.28, height * 0.64);
+  ctx.lineTo(width * 0.37, height * 0.71);
+  ctx.lineTo(width * 0.47, height * 0.66);
+  ctx.lineTo(width * 0.58, height * 0.72);
+  ctx.lineTo(width * 0.69, height * 0.63);
+  ctx.lineTo(width * 0.79, height * 0.7);
+  ctx.lineTo(width * 0.9, height * 0.65);
+  ctx.lineTo(width, height * 0.72);
+  ctx.lineTo(width, height);
+  ctx.closePath();
+
+  const farGrad = ctx.createLinearGradient(0, height * 0.62, 0, height);
+  farGrad.addColorStop(0, 'rgba(26, 30, 62, 0.52)');
+  farGrad.addColorStop(1, 'rgba(8, 10, 24, 0.88)');
+  ctx.fillStyle = farGrad;
+  ctx.fill();
+
+  // Nearer Kathmandu valley foothills
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  ctx.lineTo(0, height * 0.79);
+  ctx.lineTo(width * 0.14, height * 0.74);
+  ctx.lineTo(width * 0.26, height * 0.78);
+  ctx.lineTo(width * 0.4, height * 0.73);
+  ctx.lineTo(width * 0.54, height * 0.79);
+  ctx.lineTo(width * 0.66, height * 0.74);
+  ctx.lineTo(width * 0.82, height * 0.78);
+  ctx.lineTo(width * 0.94, height * 0.73);
+  ctx.lineTo(width, height * 0.77);
+  ctx.lineTo(width, height);
+  ctx.closePath();
+
+  const nearGrad = ctx.createLinearGradient(0, height * 0.72, 0, height);
+  nearGrad.addColorStop(0, 'rgba(13, 15, 34, 0.76)');
+  nearGrad.addColorStop(1, 'rgba(5, 7, 16, 0.96)');
+  ctx.fillStyle = nearGrad;
+  ctx.fill();
+
+  // Warm twinkling distant Kathmandu valley lights nestled along the ridge foot
+  for (const light of valleyLights) {
+    const flicker = 0.45 + 0.55 * Math.sin(timeSec * 1.8 + light.phase);
+    ctx.globalAlpha = 0.28 * flicker;
+    ctx.fillStyle = '#fbd38d';
+    ctx.beginPath();
+    ctx.arc(light.xFrac * width, horizonBase - light.yOffsetPx, light.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawPaperLantern(
@@ -138,7 +274,6 @@ function drawPaperLantern(
   ctx.fillStyle = paperGrad;
   ctx.fill();
 
-  // Subtle rim highlight
   ctx.strokeStyle = 'rgba(255, 236, 179, 0.55)';
   ctx.lineWidth = 1.1;
   ctx.stroke();
@@ -172,10 +307,128 @@ function drawPaperLantern(
   ctx.restore();
 }
 
+function spawnFireworkRocket(
+  width: number,
+  height: number,
+  patternIndex: number,
+): FireworkRocket {
+  // Frame the left & right outer sky corridors so bursts showcase the center lantern & blessing
+  const useLeftSide = patternIndex % 2 === 0;
+  const xFrac = useLeftSide
+    ? 0.09 + Math.random() * 0.25
+    : 0.66 + Math.random() * 0.25;
+
+  const pattern = PATTERNS[patternIndex % PATTERNS.length] ?? 'peony_burst';
+  const color =
+    FIREWORK_PALETTE[Math.floor(Math.random() * FIREWORK_PALETTE.length)] ?? '#fbbf24';
+
+  const startX = xFrac * width;
+  const startY = height * 0.76;
+  const targetY = height * (0.12 + Math.random() * 0.26);
+
+  return {
+    x: startX,
+    y: startY,
+    vx: (Math.random() - 0.5) * 32,
+    vy: -(290 + Math.random() * 110),
+    targetY,
+    color,
+    pattern,
+    trail: [],
+  };
+}
+
+function explodeFireworkRocket(
+  rocket: FireworkRocket,
+  particles: FireworkParticle[],
+): void {
+  const secondaryColor =
+    FIREWORK_PALETTE[Math.floor(Math.random() * FIREWORK_PALETTE.length)] ?? '#ec4899';
+
+  if (rocket.pattern === 'peony_burst') {
+    const count = 46;
+    for (let i = 0; i < count; i += 1) {
+      if (particles.length >= MAX_FIREWORK_PARTICLES) {
+        break;
+      }
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+      const speed = 72 + Math.random() * 115;
+      particles.push({
+        x: rocket.x,
+        y: rocket.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        drag: 0.962,
+        gravity: 54,
+        life: 0,
+        maxLife: 1.35 + Math.random() * 0.7,
+        radius: 1.6 + Math.random() * 1.4,
+        color: i % 3 === 0 ? secondaryColor : rocket.color,
+        pattern: 'peony_burst',
+        twinklePhase: Math.random() * Math.PI * 2,
+        trail: [{ x: rocket.x, y: rocket.y }],
+      });
+    }
+    return;
+  }
+
+  if (rocket.pattern === 'sparkler_trails') {
+    const count = 34;
+    for (let i = 0; i < count; i += 1) {
+      if (particles.length >= MAX_FIREWORK_PARTICLES) {
+        break;
+      }
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+      const speed = 95 + Math.random() * 125;
+      particles.push({
+        x: rocket.x,
+        y: rocket.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        drag: 0.955,
+        gravity: 48,
+        life: 0,
+        maxLife: 1.5 + Math.random() * 0.75,
+        radius: 1.8 + Math.random() * 1.1,
+        color: i % 2 === 0 ? '#fde047' : rocket.color,
+        pattern: 'sparkler_trails',
+        twinklePhase: Math.random() * Math.PI * 2,
+        trail: [{ x: rocket.x, y: rocket.y }],
+      });
+    }
+    return;
+  }
+
+  // willow_cascade: graceful golden/amber weeping waterfall curtains
+  const count = 40;
+  for (let i = 0; i < count; i += 1) {
+    if (particles.length >= MAX_FIREWORK_PARTICLES) {
+      break;
+    }
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+    const speed = 42 + Math.random() * 88;
+    particles.push({
+      x: rocket.x,
+      y: rocket.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 22,
+      drag: 0.972,
+      gravity: 92,
+      life: 0,
+      maxLife: 2.1 + Math.random() * 0.85,
+      radius: 1.5 + Math.random() * 1.1,
+      color: i % 4 === 0 ? '#fb923c' : i % 2 === 0 ? '#fde047' : '#fbbf24',
+      pattern: 'willow_cascade',
+      twinklePhase: Math.random() * Math.PI * 2,
+      trail: [{ x: rocket.x, y: rocket.y }],
+    });
+  }
+}
+
 /**
  * Full-viewport transparent HTML5 Canvas layered over the twilight sky photo.
- * Renders twinkling stars, gentle drifting embers, distant companion lanterns,
- * and the hero sky lantern rising smoothly into the night sky on release.
+ * Renders twinkling stars, Kathmandu Himalayan mountain silhouettes, drifting embers,
+ * the rising hero paper sky lantern, and a continuous 3-pattern colorful Firework Climax.
  */
 export function KathmanduSkyCanvas({
   lanternReleased,
@@ -230,11 +483,16 @@ export function KathmanduSkyCanvas({
     const stars = createStars(96);
     const embers = createEmbers(width, height, 26);
     const distantLanterns = createDistantLanterns();
+    const valleyLights = createValleyLights(36);
     const trailSparks: LanternTrailSpark[] = [];
+    const rockets: FireworkRocket[] = [];
+    const fireworkParticles: FireworkParticle[] = [];
 
     let rafId = 0;
     let lastTime = performance.now();
     let sparkAccumulator = 0;
+    let fireworkSpawnTimer = 0.25;
+    let rocketCounter = 0;
 
     const render = (now: number): void => {
       const dtSec = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000));
@@ -243,7 +501,7 @@ export function KathmanduSkyCanvas({
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Twinkling stars
+      // 1. Twinkling stars across the deep twilight dome
       for (const star of stars) {
         const twinkle = 0.55 + 0.45 * Math.sin(timeSec * star.twinkleSpeed + star.phase);
         const alpha = star.baseAlpha * twinkle;
@@ -257,7 +515,6 @@ export function KathmanduSkyCanvas({
         ctx.arc(sx, sy, star.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        // Subtle 4-point star glint on the brightest stars
         if (star.radius > 1.75 && twinkle > 0.78) {
           ctx.strokeStyle = star.color;
           ctx.lineWidth = 0.6;
@@ -271,7 +528,124 @@ export function KathmanduSkyCanvas({
         ctx.restore();
       }
 
-      // 2. Subtle drifting embers / night-sky fireflies
+      // 2. Continuous Colorful Firework Climax (behind the hero lantern & blessing, above mountains)
+      if (lanternReleasedRef.current) {
+        fireworkSpawnTimer -= dtSec;
+        if (fireworkSpawnTimer <= 0 && rockets.length < 4) {
+          rockets.push(spawnFireworkRocket(width, height, rocketCounter));
+          rocketCounter += 1;
+          fireworkSpawnTimer = 0.78 + Math.random() * 0.75;
+        }
+      }
+
+      // Update & draw rising firework rockets
+      for (let i = rockets.length - 1; i >= 0; i -= 1) {
+        const rocket = rockets[i];
+        if (!rocket) {
+          continue;
+        }
+        rocket.trail.push({ x: rocket.x, y: rocket.y });
+        if (rocket.trail.length > 7) {
+          rocket.trail.shift();
+        }
+        rocket.x += rocket.vx * dtSec;
+        rocket.y += rocket.vy * dtSec;
+        rocket.vy += 120 * dtSec;
+
+        if (rocket.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = rocket.color;
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          const first = rocket.trail[0];
+          if (first) {
+            ctx.moveTo(first.x, first.y);
+            for (let t = 1; t < rocket.trail.length; t += 1) {
+              const pt = rocket.trail[t];
+              if (pt) {
+                ctx.lineTo(pt.x, pt.y);
+              }
+            }
+            ctx.lineTo(rocket.x, rocket.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (rocket.y <= rocket.targetY || rocket.vy >= -30) {
+          explodeFireworkRocket(rocket, fireworkParticles);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Update & draw firework burst particles (peony_burst, sparkler_trails, willow_cascade)
+      for (let i = fireworkParticles.length - 1; i >= 0; i -= 1) {
+        const p = fireworkParticles[i];
+        if (!p) {
+          continue;
+        }
+        p.life += dtSec;
+        if (p.life >= p.maxLife) {
+          fireworkParticles.splice(i, 1);
+          continue;
+        }
+
+        p.trail.push({ x: p.x, y: p.y });
+        const maxTrail = p.pattern === 'peony_burst' ? 4 : 8;
+        if (p.trail.length > maxTrail) {
+          p.trail.shift();
+        }
+
+        const dragFactor = Math.pow(p.drag, dtSec * 60);
+        p.vx *= dragFactor;
+        p.vy = p.vy * dragFactor + p.gravity * dtSec;
+        p.x += p.vx * dtSec;
+        p.y += p.vy * dtSec;
+
+        const lifeRatio = 1 - p.life / p.maxLife;
+        const sparkleStrobe =
+          p.pattern === 'sparkler_trails' || p.pattern === 'willow_cascade'
+            ? 0.58 + 0.42 * Math.sin(timeSec * 22 + p.twinklePhase)
+            : 1;
+        const alpha = Math.max(0, lifeRatio * sparkleStrobe * 0.88);
+
+        ctx.save();
+        if (p.trail.length > 1) {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.pattern === 'willow_cascade' ? p.radius * 0.85 : p.radius * 1.05;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = alpha * 0.65;
+          ctx.beginPath();
+          const startPt = p.trail[0];
+          if (startPt) {
+            ctx.moveTo(startPt.x, startPt.y);
+            for (let t = 1; t < p.trail.length; t += 1) {
+              const pt = p.trail[t];
+              if (pt) {
+                ctx.lineTo(pt.x, pt.y);
+              }
+            }
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+          }
+        }
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.pattern === 'sparkler_trails' && lifeRatio > 0.4 ? '#fffdf2' : p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.7, p.radius * lifeRatio), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3. Kathmandu Himalayan mountain range silhouette along the lower horizon
+      drawKathmanduMountains(ctx, width, height, valleyLights, timeSec);
+
+      // 4. Subtle drifting embers / night-sky fireflies
       const emberWarm = warmGlowRef.current || lanternReleasedRef.current;
       for (const ember of embers) {
         ember.y -= ember.vy * dtSec;
@@ -293,20 +667,18 @@ export function KathmanduSkyCanvas({
         ctx.restore();
       }
 
-      // 3. Released hero sky lantern + distant companion sky lanterns
+      // 5. Released hero sky lantern + distant companion sky lanterns (always cleanly on top)
       if (lanternReleasedRef.current && releaseStartRef.current !== null) {
         const elapsed = (now - releaseStartRef.current) / 1000;
 
-        // Distant tiny companion lanterns gently rising along the horizon
         const companionFade = Math.min(0.68, elapsed * 0.22);
         for (const dl of distantLanterns) {
-          const lyFrac = ((dl.yFrac - elapsed * dl.speedFrac) % 0.8 + 0.8) % 0.8;
+          const lyFrac = (((dl.yFrac - elapsed * dl.speedFrac) % 0.78) + 0.78) % 0.78;
           const lx = dl.xFrac * width + Math.sin(timeSec * 0.55 + dl.phase) * 14;
           const ly = (0.06 + lyFrac) * height;
           drawPaperLantern(ctx, lx, ly, dl.scale, timeSec + dl.phase, companionFade);
         }
 
-        // Smooth ease-out ascent from terrace center (y=0.58) to upper starfield (y=0.20)
         const ascentProgress = Math.min(1, elapsed / 6.5);
         const easedAscent = 1 - Math.pow(1 - ascentProgress, 3);
 
@@ -320,7 +692,6 @@ export function KathmanduSkyCanvas({
         const lanternScale = 1.05 - easedAscent * 0.44;
         const fadeIn = Math.min(1, elapsed / 0.55);
 
-        // Emit soft golden sparks trailing beneath the rising lantern
         sparkAccumulator += dtSec;
         if (sparkAccumulator > 0.085 && trailSparks.length < 36) {
           sparkAccumulator = 0;

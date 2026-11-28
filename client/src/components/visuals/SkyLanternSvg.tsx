@@ -1,10 +1,14 @@
 import { motion } from 'framer-motion';
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 
 export type LanternVisualState = 'unlit' | 'igniting' | 'lifting';
 
 export interface SkyLanternSvgProps {
   readonly state: LanternVisualState;
+  /** Hitbox ref anchored at the lantern's bottom fuel cell for MatchboxIgniter */
+  readonly fuelCellRef?: RefObject<HTMLDivElement>;
+  /** Pulses a warm target halo around the fuel cell while a lit match approaches */
+  readonly highlightFuelCell?: boolean;
   readonly className?: string;
 }
 
@@ -13,7 +17,12 @@ export interface SkyLanternSvgProps {
  * Transitions seamlessly from unlit moonlight paper -> warm saffron-gold ignition
  * -> buoyant upward lift as KathmanduSkyCanvas carries it into the stars.
  */
-export function SkyLanternSvg({ state, className = '' }: SkyLanternSvgProps) {
+export function SkyLanternSvg({
+  state,
+  fuelCellRef,
+  highlightFuelCell = false,
+  className = '',
+}: SkyLanternSvgProps) {
   const uid = useId().replace(/:/g, '');
   const isLit = state === 'igniting' || state === 'lifting';
   const isLifting = state === 'lifting';
@@ -38,6 +47,20 @@ export function SkyLanternSvg({ state, className = '' }: SkyLanternSvgProps) {
             : { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
       }
     >
+      {/* Invisible target hitbox anchored over the lantern's bottom fuel cell */}
+      <div
+        ref={fuelCellRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[14%] left-1/2 z-20 h-14 w-24 -translate-x-1/2 rounded-full"
+      >
+        {highlightFuelCell && !isLit && (
+          <motion.div
+            className="h-full w-full rounded-full border border-amber-300/75 bg-amber-400/20 blur-[2px]"
+            animate={{ scale: [0.9, 1.16, 0.9], opacity: [0.45, 0.95, 0.45] }}
+            transition={{ duration: 1.35, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        )}
+      </div>
       {/* Warm saffron-gold halo blooming outward when ignited */}
       <motion.div
         aria-hidden="true"

@@ -6,10 +6,13 @@ import { ApiError, createWish, updateProgress } from '../../services/api';
 import type { CandleBlowMethod } from '../../types/api';
 import {
   playCandleExtinguishSound,
+  playCandleIgniteSound,
   playLanternIgniteChime,
 } from '../../utils/soundEffects';
+import { MatchboxIgniter } from '../shared/MatchboxIgniter';
 import { SoundToggleButton } from '../ui/SoundToggleButton';
 import { BirthdayCakeSvg } from '../visuals/BirthdayCakeSvg';
+import { CloudPortraitShowcase } from '../visuals/CloudPortraitShowcase';
 import { FramedPortrait, type PortraitLightingMode } from '../visuals/FramedPortrait';
 import { KathmanduSkyCanvas } from '../visuals/KathmanduSkyCanvas';
 import { SkyLanternSvg, type LanternVisualState } from '../visuals/SkyLanternSvg';
@@ -31,7 +34,7 @@ export interface TwilightCeremonyStageProps {
 }
 
 type CeremonyStep =
-  | 'make_wish'
+  | 'light_candles'
   | 'blow_candles'
   | 'candles_out'
   | 'lantern_unlit'
@@ -93,13 +96,17 @@ export function TwilightCeremonyStage({
   sessionToken,
   onReplayFromSeals,
 }: TwilightCeremonyStageProps) {
-  const [step, setStep] = useState<CeremonyStep>('make_wish');
+  const [step, setStep] = useState<CeremonyStep>('light_candles');
+  const [matchLit, setMatchLit] = useState<boolean>(false);
   const [skyImageFailed, setSkyImageFailed] = useState<boolean>(false);
   const [blowProgress, setBlowProgress] = useState<number>(0);
   const [isHolding, setIsHolding] = useState<boolean>(false);
   const [isMicBlowing, setIsMicBlowing] = useState<boolean>(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
+  const stageBoundsRef = useRef<HTMLDivElement | null>(null);
+  const wickZoneRef = useRef<HTMLDivElement | null>(null);
+  const fuelCellRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<number>(0);
   const extinguishedRef = useRef<boolean>(false);
   const isHoldingRef = useRef<boolean>(false);
@@ -242,8 +249,10 @@ export function TwilightCeremonyStage({
     };
   }, [step, completeExtinguish]);
 
-  function handleWishMade(): void {
+  function handleCandlesIgnited(): void {
     setSyncNotice(null);
+    setMatchLit(false);
+    playCandleIgniteSound();
     setStep('blow_candles');
   }
 
@@ -266,6 +275,7 @@ export function TwilightCeremonyStage({
     }
 
     setSyncNotice(null);
+    setMatchLit(false);
     setStep('lantern_igniting');
     playLanternIgniteChime();
 
@@ -278,8 +288,13 @@ export function TwilightCeremonyStage({
   }
 
   const showingCake =
-    step === 'make_wish' || step === 'blow_candles' || step === 'candles_out';
-  const candlesExtinguished = step !== 'make_wish' && step !== 'blow_candles';
+    step === 'light_candles' || step === 'blow_candles' || step === 'candles_out';
+  const candlesLit = step === 'blow_candles';
+  const candlesExtinguished =
+    step === 'candles_out' ||
+    step === 'lantern_unlit' ||
+    step === 'lantern_igniting' ||
+    step === 'lantern_released';
   const activeBlowing = step === 'blow_candles' && (isHolding || isMicBlowing);
   const progressPct = Math.round(blowProgress * 100);
 
@@ -291,20 +306,24 @@ export function TwilightCeremonyStage({
         : 'unlit';
 
   const portraitLighting: PortraitLightingMode =
-    step === 'make_wish' || step === 'blow_candles'
+    step === 'blow_candles' || (step === 'light_candles' && matchLit)
       ? 'candlelight'
-      : step === 'lantern_igniting' || step === 'lantern_released'
+      : step === 'lantern_igniting' ||
+          step === 'lantern_released' ||
+          (step === 'lantern_unlit' && matchLit)
         ? 'lantern'
         : 'moonlight';
 
   const warmGlowActive =
-    step === 'make_wish' ||
+    (step === 'light_candles' && matchLit) ||
     step === 'blow_candles' ||
+    (step === 'lantern_unlit' && matchLit) ||
     step === 'lantern_igniting' ||
     step === 'lantern_released';
 
   return (
     <div
+      ref={stageBoundsRef}
       className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden"
       style={{
         background:
@@ -338,7 +357,9 @@ export function TwilightCeremonyStage({
         className="pointer-events-none fixed inset-0 z-[6]"
         animate={{
           opacity:
-            step === 'candles_out' || step === 'lantern_unlit'
+            (step === 'light_candles' && !matchLit) ||
+            step === 'candles_out' ||
+            (step === 'lantern_unlit' && !matchLit)
               ? 0.18
               : step === 'lantern_igniting'
                 ? 0.9
@@ -363,34 +384,34 @@ export function TwilightCeremonyStage({
       <SoundToggleButton />
 
       {/* Upper Night-Sky Poetic Narrative & Final Blessing Layer */}
-      <header className="relative z-20 mx-auto flex w-full max-w-3xl flex-col items-center px-5 pt-10 text-center sm:pt-12">
+      <header className="relative z-20 mx-auto flex w-full max-w-3xl flex-col items-center px-5 pt-6 text-center sm:pt-8">
         <AnimatePresence mode="wait">
           {step === 'lantern_released' ? (
             <motion.div
               key="final-blessing"
-              initial={{ opacity: 0, y: 26, scale: 0.96 }}
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 1.4, delay: 1.1, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-16 flex flex-col items-center sm:mt-24"
+              transition={{ duration: 1.25, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-3 flex flex-col items-center sm:mt-6"
             >
-              <span className="text-[11px] font-medium tracking-[0.32em] text-brass-200/85 uppercase drop-shadow">
+              <span className="text-[11px] font-medium tracking-[0.32em] text-brass-200/90 uppercase drop-shadow">
                 Carried Into the Endless Night Sky
               </span>
-              <h1 className="mt-4 max-w-2xl font-serif text-3xl font-semibold italic leading-snug tracking-wide text-[#fff7e2] drop-shadow-[0_4px_24px_rgba(246,196,92,0.55)] sm:text-5xl sm:leading-tight">
+              <p className="mt-2 font-serif text-3xl font-bold tracking-[0.14em] text-[#fff6db] uppercase drop-shadow-[0_4px_24px_rgba(246,196,92,0.72)] sm:text-4xl">
+                Happy Birthday
+              </p>
+              <h1 className="mt-2.5 max-w-xl font-serif text-2xl font-medium italic leading-snug tracking-wide text-[#fff7e2]/95 drop-shadow-[0_4px_20px_rgba(0,0,0,0.7)] sm:text-3xl sm:leading-snug">
                 &ldquo;May your wish come true, and may your life get filled with uncounted
                 number of joys.&rdquo;
               </h1>
               <div
-                className="mt-6 flex w-44 items-center justify-center gap-3"
+                className="mt-4 flex w-40 items-center justify-center gap-3"
                 aria-hidden="true"
               >
                 <span className="h-px flex-1 bg-gradient-to-r from-transparent to-brass-200/75" />
                 <span className="h-2 w-2 rotate-45 bg-brass-200 shadow-[0_0_12px_rgba(245,226,184,0.95)]" />
                 <span className="h-px flex-1 bg-gradient-to-l from-transparent to-brass-200/75" />
               </div>
-              <p className="mt-4 font-serif text-xl tracking-[0.16em] text-brass-200/90 uppercase">
-                Happy Birthday
-              </p>
             </motion.div>
           ) : (
             <motion.div
@@ -402,7 +423,7 @@ export function TwilightCeremonyStage({
               className="flex flex-col items-center"
             >
               <span className="text-[11px] font-medium tracking-[0.3em] text-brass-300/85 uppercase">
-                {step === 'make_wish'
+                {step === 'light_candles'
                   ? 'Twilight Terrace Ceremony · Step I'
                   : step === 'blow_candles' || step === 'candles_out'
                     ? 'Twilight Terrace Ceremony · Step II'
@@ -410,141 +431,128 @@ export function TwilightCeremonyStage({
               </span>
 
               <h1 className="mt-2.5 max-w-2xl font-serif text-3xl font-semibold leading-snug tracking-wide text-brass-200 drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)] sm:text-4xl">
-                {step === 'make_wish' &&
-                  'Close your eyes, take a deep breath, and make your birthday wish...'}
-                {step === 'blow_candles' && 'Now gently blow out all five candles'}
+                {step === 'light_candles' &&
+                  (matchLit
+                    ? 'Bring the glowing flame to the candle wicks…'
+                    : 'Strike a match to light your birthday candles')}
+                {step === 'blow_candles' && 'Make your wish and blow!'}
                 {step === 'candles_out' && 'Your secret wish rises on the quiet smoke...'}
-                {step === 'lantern_unlit' && 'Carry your wish into the starry night'}
+                {step === 'lantern_unlit' &&
+                  (matchLit
+                    ? "Touch the flame to the lantern's base to release it…"
+                    : 'Strike a match to ignite your sky lantern')}
                 {step === 'lantern_igniting' && 'The lantern catches the warm twilight breeze...'}
               </h1>
 
-              {step === 'make_wish' && (
-                <motion.div
-                  aria-hidden="true"
-                  className="mt-3 h-1 w-28 rounded-full bg-gradient-to-r from-transparent via-brass-200/80 to-transparent"
-                  animate={{ opacity: [0.35, 1, 0.35], scaleX: [0.85, 1.15, 0.85] }}
-                  transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-                />
+              {step === 'blow_candles' && (
+                <p className="mt-2 max-w-md font-serif text-base italic text-[#ece4d4]/90 sm:text-lg">
+                  Close your eyes, make your birthday wish, and blow out all five flames.
+                </p>
               )}
             </motion.div>
           )}
         </AnimatePresence>
       </header>
 
-      {/* Middle & Lower Foreground Terrace Scene: Portrait + Centerpiece + Terrace Table */}
-      <section className="relative z-20 mt-auto flex w-full flex-col items-center px-4 pb-8 pt-4 sm:px-6 sm:pb-10">
-        {/* Table Stage Container holding Framed Portrait beside Active Centerpiece */}
-        <div className="relative flex w-full max-w-4xl flex-col items-center">
-          <div className="relative z-20 flex w-full flex-col items-center justify-center gap-4 sm:flex-row sm:items-end sm:gap-10">
-            {/* Her Framed Birthday Portrait resting on the left of the terrace table */}
-            <div className="order-2 sm:order-1 sm:mb-3">
-              <FramedPortrait lighting={portraitLighting} />
-            </div>
+      {/* Middle & Lower Foreground Terrace Scene — morphs into Cloud-Nestled Portrait Finale on lantern release */}
+      <section className="relative z-20 mt-auto flex w-full flex-col items-center px-4 pb-6 pt-2 sm:px-6 sm:pb-8">
+        {step === 'lantern_released' ? (
+          <CloudPortraitShowcase />
+        ) : (
+          /* Table Stage Container holding Framed Portrait beside Active Centerpiece */
+          <div className="relative flex w-full max-w-4xl flex-col items-center">
+            <div className="relative z-20 flex w-full flex-row items-end justify-center gap-3 sm:gap-10">
+              {/* Her Framed Birthday Portrait resting on the left of the terrace table */}
+              <div className="mb-2 shrink-0 sm:mb-3">
+                <FramedPortrait lighting={portraitLighting} />
+              </div>
 
-            {/* Active Centerpiece Slot: Lit/Blown Cake -> Smooth Exit -> Unlit/Ignited Sky Lantern */}
-            <div className="order-1 flex min-h-[290px] w-full max-w-[340px] items-end justify-center sm:order-2 sm:min-h-[325px] sm:max-w-[360px]">
-              <AnimatePresence mode="wait">
+              {/* Active Centerpiece Slot: Lit/Blown Cake -> Unlit/Ignited Sky Lantern */}
+              <div className="flex min-h-[215px] w-full max-w-[235px] items-end justify-center sm:min-h-[295px] sm:max-w-[330px]">
                 {showingCake ? (
                   <motion.div
                     key="terrace-cake"
                     initial={{ opacity: 0, y: 18, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, x: -48, scale: 0.92 }}
-                    transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                     className="w-full"
                   >
                     <BirthdayCakeSvg
                       blowProgress={blowProgress}
+                      lit={candlesLit}
                       extinguished={candlesExtinguished}
                       activeBlowing={activeBlowing}
+                      highlightWicks={step === 'light_candles' && matchLit}
+                      wickZoneRef={wickZoneRef}
                     />
                   </motion.div>
                 ) : (
                   <motion.div
                     key="terrace-lantern"
-                    initial={{ opacity: 0, x: 40, scale: 0.92 }}
+                    initial={{ opacity: 0, x: 32, scale: 0.92 }}
                     animate={{ opacity: 1, x: 0, scale: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
                     className="flex w-full items-end justify-center pb-2"
                   >
-                    <SkyLanternSvg state={lanternVisualState} />
+                    <SkyLanternSvg
+                      state={lanternVisualState}
+                      fuelCellRef={fuelCellRef}
+                      highlightFuelCell={step === 'lantern_unlit' && matchLit}
+                    />
                   </motion.div>
                 )}
-              </AnimatePresence>
+              </div>
             </div>
-          </div>
 
-          {/* Foreground Warm Twilight Terrace Table Surface */}
-          <div
-            aria-hidden="true"
-            className="relative -mt-6 h-12 w-full max-w-3xl rounded-t-[50%] border-t border-brass-300/35 shadow-[0_-10px_40px_rgba(0,0,0,0.65)]"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(46, 30, 26, 0.94) 0%, rgba(22, 15, 19, 0.98) 58%, rgba(10, 8, 14, 0.98) 100%)',
-            }}
-          >
-            {/* Warm candlelight / lantern sheen pooling across the table wood */}
-            <motion.div
-              className="mx-auto h-full w-3/4 rounded-t-[50%] blur-md"
-              animate={{
-                opacity: warmGlowActive ? 0.55 : 0.14,
-              }}
-              transition={{ duration: 0.8 }}
+            {/* Foreground Warm Twilight Terrace Table Surface */}
+            <div
+              aria-hidden="true"
+              className="relative -mt-6 h-12 w-full max-w-3xl rounded-t-[50%] border-t border-brass-300/35 shadow-[0_-10px_40px_rgba(0,0,0,0.65)]"
               style={{
                 background:
-                  'radial-gradient(ellipse 70% 80% at 50% 10%, rgba(246, 194, 96, 0.48), transparent 72%)',
+                  'linear-gradient(180deg, rgba(46, 30, 26, 0.94) 0%, rgba(22, 15, 19, 0.98) 58%, rgba(10, 8, 14, 0.98) 100%)',
               }}
-            />
+            >
+              {/* Warm candlelight / lantern sheen pooling across the table wood */}
+              <motion.div
+                className="mx-auto h-full w-3/4 rounded-t-[50%] blur-md"
+                animate={{
+                  opacity: warmGlowActive ? 0.55 : 0.14,
+                }}
+                transition={{ duration: 0.8 }}
+                style={{
+                  background:
+                    'radial-gradient(ellipse 70% 80% at 50% 10%, rgba(246, 194, 96, 0.48), transparent 72%)',
+                }}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Sequential Ceremony Controls Tray */}
-        <div className="relative z-30 mt-5 w-full max-w-md">
-          <AnimatePresence mode="wait">
-            {/* SUB-STEP A: Make a Wish First (Blowing Strictly Locked) */}
-            {step === 'make_wish' && (
-              <motion.div
-                key="controls-make-wish"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.4 }}
-                className="relative flex flex-col items-center"
-              >
-                {/* Soft pulsing golden aura behind the wish confirmation button */}
-                <motion.div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-3 rounded-3xl bg-brass-300/20 blur-xl"
-                  animate={{ opacity: [0.35, 0.78, 0.35], scale: [0.96, 1.04, 0.96] }}
-                  transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-                />
+        {/* Sequential Ceremony Controls Tray (no mode="wait" so infinite child animations can never block transitions) */}
+        <div className="relative z-30 mt-4 w-full max-w-md">
+          {/* SUB-STEP A: Shared MatchboxIgniter for Birthday Candle Wicks */}
+          {step === 'light_candles' && (
+            <MatchboxIgniter
+              key="matchbox-candles"
+              targetRef={wickZoneRef}
+              dragBoundsRef={stageBoundsRef}
+              onMatchLitChange={setMatchLit}
+              onIgnite={handleCandlesIgnited}
+              unlitPrompt="Swipe the match swiftly along the glowing side strip to strike it"
+              litPrompt="The match is lit! Drag the flame up to touch the candle wicks ↑"
+            />
+          )}
 
-                <motion.button
-                  type="button"
-                  onClick={handleWishMade}
-                  whileHover={{ scale: 1.025 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="relative inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-brass-200/75 bg-gradient-to-b from-brass-200 via-brass-400 to-brass-500 px-7 py-4 font-serif text-2xl font-bold tracking-wide text-twilight-950 shadow-[0_16px_44px_-10px_rgba(245,226,184,0.62)] transition hover:from-[#fff5d8] hover:via-brass-300 hover:to-brass-400 focus:outline-none focus:ring-2 focus:ring-brass-200"
-                >
-                  <span>I&apos;ve Made My Wish ✨</span>
-                </motion.button>
-                <p className="mt-2.5 text-center font-serif text-sm italic text-brass-200/80">
-                  Take all the time you need—the candles will wait for you.
-                </p>
-              </motion.div>
-            )}
-
-            {/* SUB-STEP B: Blow Out the Candles (Mic + Press & Hold Fallback) */}
-            {step === 'blow_candles' && (
-              <motion.div
-                key="controls-blow-candles"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.4 }}
-                className="flex flex-col items-center gap-3.5 rounded-2xl border border-brass-400/25 bg-twilight-950/70 p-4 backdrop-blur-xl"
-              >
+          {/* SUB-STEP B: Blow Out the Candles (Mic + Press & Hold Fallback) */}
+          {step === 'blow_candles' && (
+            <motion.div
+              key="controls-blow-candles"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col items-center gap-3 rounded-2xl border border-brass-400/25 bg-twilight-950/75 p-4 backdrop-blur-xl"
+            >
                 {/* Live Breath Progress Meter */}
                 <div className="w-full">
                   <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium tracking-[0.18em] text-brass-200/80 uppercase">
@@ -674,35 +682,17 @@ export function TwilightCeremonyStage({
               </motion.p>
             )}
 
-            {/* SUB-STEP C: Unlit Lantern Enters -> "Ignite the Lantern 🔥" */}
+            {/* SUB-STEP C: Shared MatchboxIgniter for Sky Lantern Fuel Cell */}
             {step === 'lantern_unlit' && (
-              <motion.div
-                key="controls-ignite"
-                initial={{ opacity: 0, y: 14, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.45 }}
-                className="relative flex flex-col items-center"
-              >
-                <motion.div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-3 rounded-3xl bg-amber-400/25 blur-xl"
-                  animate={{ opacity: [0.4, 0.85, 0.4], scale: [0.96, 1.06, 0.96] }}
-                  transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                />
-                <motion.button
-                  type="button"
-                  onClick={handleIgniteLantern}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  className="relative inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-200/80 bg-gradient-to-b from-amber-200 via-amber-400 to-orange-500 px-7 py-4 font-serif text-2xl font-bold tracking-wide text-twilight-950 shadow-[0_18px_46px_-10px_rgba(248,176,66,0.68)] transition hover:from-[#fff4cc] hover:via-amber-300 hover:to-orange-400 focus:outline-none focus:ring-2 focus:ring-amber-200"
-                >
-                  <span>Ignite the Lantern 🔥</span>
-                </motion.button>
-                <p className="mt-2.5 text-center font-serif text-sm italic text-brass-200/80">
-                  Light the saffron flame and release your wish into the night sky.
-                </p>
-              </motion.div>
+              <MatchboxIgniter
+                key="matchbox-lantern"
+                targetRef={fuelCellRef}
+                dragBoundsRef={stageBoundsRef}
+                onMatchLitChange={setMatchLit}
+                onIgnite={handleIgniteLantern}
+                unlitPrompt="Strike a fresh match along the side strip to light your sky lantern"
+                litPrompt="Touch the glowing flame to the lantern's bottom fuel cell ↑"
+              />
             )}
 
             {/* SUB-STEP D1: Lantern Illuminating Before Lift-Off */}
@@ -739,7 +729,6 @@ export function TwilightCeremonyStage({
                 </button>
               </motion.div>
             )}
-          </AnimatePresence>
         </div>
       </section>
     </div>
