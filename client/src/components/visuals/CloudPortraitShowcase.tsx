@@ -59,6 +59,117 @@ const EDGE_RIBBONS: readonly ConfettiRibbon[] = [
   { id: 10, leftPct: 83, widthPx: 4, heightPx: 11, color: '#f5c26b', delaySec: 6.1, durationSec: 10.4, swayPx: -15, spinDeg: 250 },
 ];
 
+interface BalloonSpec {
+  readonly id: string;
+  readonly className: string;
+  readonly topColor: string;
+  readonly midColor: string;
+  readonly bottomColor: string;
+  readonly durationSec: number;
+  readonly delaySec: number;
+  readonly swayDir: 1 | -1;
+}
+
+const FLOATING_BALLOONS: readonly BalloonSpec[] = [
+  {
+    id: 'gold-l1',
+    className: 'cloud-balloon--l1',
+    topColor: '#fff4c9',
+    midColor: '#eab854',
+    bottomColor: '#9b6416',
+    durationSec: 4.8,
+    delaySec: 0,
+    swayDir: 1,
+  },
+  {
+    id: 'rose-l2',
+    className: 'cloud-balloon--l2',
+    topColor: '#ffe0ea',
+    midColor: '#e288a4',
+    bottomColor: '#923a58',
+    durationSec: 5.4,
+    delaySec: 0.7,
+    swayDir: -1,
+  },
+  {
+    id: 'ivory-l3',
+    className: 'cloud-balloon--l3',
+    topColor: '#ffffff',
+    midColor: '#f2e6ce',
+    bottomColor: '#b59f79',
+    durationSec: 5.9,
+    delaySec: 1.2,
+    swayDir: 1,
+  },
+  {
+    id: 'amber-r1',
+    className: 'cloud-balloon--r1',
+    topColor: '#ffebc2',
+    midColor: '#f09b42',
+    bottomColor: '#9e4714',
+    durationSec: 5.0,
+    delaySec: 0.4,
+    swayDir: -1,
+  },
+  {
+    id: 'rose-r2',
+    className: 'cloud-balloon--r2',
+    topColor: '#ffe7dc',
+    midColor: '#e89b8d',
+    bottomColor: '#9c4b42',
+    durationSec: 5.6,
+    delaySec: 1.0,
+    swayDir: 1,
+  },
+];
+
+function StylizedBalloonSvg({
+  uid,
+  balloon,
+}: {
+  readonly uid: string;
+  readonly balloon: BalloonSpec;
+}) {
+  const gradId = `balloon-${balloon.id}-${uid}`;
+  return (
+    <svg viewBox="0 0 64 136" className="h-auto w-full overflow-visible" aria-hidden="true">
+      <defs>
+        <radialGradient id={gradId} cx="34%" cy="28%" r="68%">
+          <stop offset="0%" stopColor={balloon.topColor} />
+          <stop offset="52%" stopColor={balloon.midColor} />
+          <stop offset="100%" stopColor={balloon.bottomColor} />
+        </radialGradient>
+      </defs>
+      {/* Delicate drifting balloon string */}
+      <path
+        d="M 32 74 Q 26 92 34 108 T 30 134"
+        fill="none"
+        stroke="rgba(245, 226, 184, 0.55)"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      {/* Tied knot */}
+      <polygon points="29,73 35,73 32,68" fill={balloon.bottomColor} />
+      {/* Glossy teardrop balloon body */}
+      <path
+        d="M 32 6 C 14 6, 4 21, 4 38 C 4 56, 18 67, 32 70 C 46 67, 60 56, 60 38 C 60 21, 50 6, 32 6 Z"
+        fill={`url(#${gradId})`}
+        stroke="rgba(255, 248, 224, 0.35)"
+        strokeWidth="0.9"
+      />
+      {/* Soft glass highlight oval */}
+      <ellipse
+        cx="21"
+        cy="25"
+        rx="5.5"
+        ry="10"
+        transform="rotate(-20 21 25)"
+        fill="rgba(255, 255, 255, 0.42)"
+      />
+    </svg>
+  );
+}
+
 function TwilightCloudSvg({
   gradientId,
   rimId,
@@ -146,6 +257,27 @@ export function CloudPortraitShowcase() {
           {/* Warm breathing golden halo behind the medallion */}
           <div className="cloud-medallion-halo" aria-hidden="true" />
 
+          {/* 5 Floating Stylized Birthday Balloons flanking left & right edges */}
+          {FLOATING_BALLOONS.map((balloon) => (
+            <motion.div
+              key={balloon.id}
+              className={`cloud-balloon ${balloon.className}`}
+              animate={{
+                y: [-6, 6, -6],
+                rotate:
+                  balloon.swayDir === 1 ? [-3, 3, -3] : [3, -3, 3],
+              }}
+              transition={{
+                duration: balloon.durationSec,
+                delay: balloon.delaySec,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+            >
+              <StylizedBalloonSvg uid={uid} balloon={balloon} />
+            </motion.div>
+          ))}
+
           {/* Back Cloud Layer 1 (Left Dusk Indigo with warm firework rim highlight) */}
           <motion.div
             className="cloud-layer cloud-layer--back-left"
@@ -172,21 +304,62 @@ export function CloudPortraitShowcase() {
             />
           </motion.div>
 
-          {/* Ornate Circular Glass-and-Gold Medallion */}
+          {/* Ornate Circular Glass-and-Gold Medallion + Top Semicircle "HAPPY BIRTHDAY" Arc */}
           <motion.div
-            className="cloud-medallion-frame"
+            className="relative z-20 flex items-center justify-center"
             animate={{ y: [0, -6, 0] }}
             transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
           >
-            <div className="cloud-medallion-filigree" aria-hidden="true" />
-            <div className="cloud-medallion-glass-ring">
-              <div className="cloud-medallion-photo-wrap">
-                <img
-                  src={birthdayGirlPhoto}
-                  alt="Birthday celebration portrait nestled in twilight clouds"
-                  className="cloud-medallion-photo"
+            {/* Top Semicircle Curved "HAPPY BIRTHDAY" SVG TextPath crowning the medallion */}
+            <svg
+              viewBox="0 0 320 320"
+              className="cloud-medallion-arc-svg"
+              aria-hidden="true"
+            >
+              <defs>
+                <path
+                  id={`hb-top-arc-${uid}`}
+                  d="M 32,160 A 128,128 0 0,1 288,160"
                 />
-                <div className="cloud-medallion-sheen" aria-hidden="true" />
+                <filter
+                  id={`hb-arc-glow-${uid}`}
+                  x="-20%"
+                  y="-20%"
+                  width="140%"
+                  height="140%"
+                >
+                  <feGaussianBlur stdDeviation="2.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <text
+                className="cloud-medallion-arc-text"
+                filter={`url(#hb-arc-glow-${uid})`}
+              >
+                <textPath
+                  href={`#hb-top-arc-${uid}`}
+                  startOffset="50%"
+                  textAnchor="middle"
+                >
+                  ✦ HAPPY BIRTHDAY ✦
+                </textPath>
+              </text>
+            </svg>
+
+            <div className="cloud-medallion-frame">
+              <div className="cloud-medallion-filigree" aria-hidden="true" />
+              <div className="cloud-medallion-glass-ring">
+                <div className="cloud-medallion-photo-wrap">
+                  <img
+                    src={birthdayGirlPhoto}
+                    alt="Birthday celebration portrait nestled in twilight clouds"
+                    className="cloud-medallion-photo"
+                  />
+                  <div className="cloud-medallion-sheen" aria-hidden="true" />
+                </div>
               </div>
             </div>
           </motion.div>

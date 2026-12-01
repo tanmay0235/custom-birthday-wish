@@ -1,17 +1,15 @@
 import confetti from 'canvas-confetti';
-import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
-import {
-  playFestivePopSound,
-  playGrandRevealChime,
-} from '../../utils/soundEffects';
+import { motion } from 'framer-motion';
+import { useEffect } from 'react';
+import { ambientMusic } from '../../utils/ambientMusic';
+import { playFestivePopSound } from '../../utils/soundEffects';
 import { SoundToggleButton } from '../ui/SoundToggleButton';
 
 export interface StageRevealTransitionProps {
   readonly onProceedToCake: () => void;
+  /** Skips re-running closed curtains when curtains already parted during Stage 2 glass shatter */
+  readonly skipCurtains?: boolean;
 }
-
-type RevealStep = 'step_a' | 'step_b';
 
 interface SparkleSpec {
   readonly id: number;
@@ -36,121 +34,66 @@ const SPARKLES: readonly SparkleSpec[] = [
 ];
 
 const GOLD_PALETTE = ['#f5e2b8', '#d4a654', '#fff5d6', '#e6c580', '#f4b97c'];
-const FESTIVE_PALETTE = [
-  '#f5e2b8',
-  '#d4a654',
-  '#f472b6',
-  '#a78bfa',
-  '#fde047',
-  '#38bdf8',
-  '#fb923c',
-];
 
-function fireOpeningGoldBurst(): void {
+function fireGoldenShimmer(): void {
   void confetti({
-    particleCount: 75,
-    spread: 88,
-    startVelocity: 38,
-    ticks: 210,
-    gravity: 0.72,
-    scalar: 0.95,
-    origin: { x: 0.5, y: 0.48 },
+    particleCount: 55,
+    spread: 84,
+    startVelocity: 32,
+    ticks: 200,
+    gravity: 0.68,
+    scalar: 0.9,
+    origin: { x: 0.5, y: 0.52 },
     colors: GOLD_PALETTE,
   });
-
-  window.setTimeout(() => {
-    void confetti({
-      particleCount: 38,
-      angle: 60,
-      spread: 62,
-      startVelocity: 40,
-      origin: { x: 0.12, y: 0.65 },
-      colors: GOLD_PALETTE,
-    });
-    void confetti({
-      particleCount: 38,
-      angle: 120,
-      spread: 62,
-      startVelocity: 40,
-      origin: { x: 0.88, y: 0.65 },
-      colors: GOLD_PALETTE,
-    });
-  }, 260);
-}
-
-function fireSprinkleShower(): void {
-  void confetti({
-    particleCount: 95,
-    spread: 110,
-    startVelocity: 44,
-    ticks: 240,
-    gravity: 0.78,
-    scalar: 1.02,
-    origin: { x: 0.5, y: 0.62 },
-    colors: FESTIVE_PALETTE,
-  });
-
-  window.setTimeout(() => {
-    void confetti({
-      particleCount: 45,
-      angle: 65,
-      spread: 70,
-      startVelocity: 46,
-      origin: { x: 0.08, y: 0.72 },
-      colors: FESTIVE_PALETTE,
-    });
-    void confetti({
-      particleCount: 45,
-      angle: 115,
-      spread: 70,
-      startVelocity: 46,
-      origin: { x: 0.92, y: 0.72 },
-      colors: FESTIVE_PALETTE,
-    });
-  }, 200);
 }
 
 /**
- * Theatrical Grand Reveal transition between Stage 2 (Three Seals) and Stage 3 (Cake).
- * Features parting velvet-indigo curtains, radial golden light bloom, celebratory
- * confetti showers, ascending chime, and a playful two-step CTA flow.
+ * Staggered 4-beat curtain reveal between Stage 2 (Three Seals) and Stage 3 (Candle Ritual):
+ * Starts the procedural ambient Web Audio score and reveals 4 deliberate beats:
+ *  1. 0.4s: "Great job! All three seals are broken."
+ *  2. 1.6s: "Are you ready for the next stage?"
+ *  3. 2.8s: "The night is still, and a quiet wish awaits…"
+ *  4. 3.8s: "Let's Move Ahead ✨" CTA to enter Stage 3.
  */
-export function StageRevealTransition({ onProceedToCake }: StageRevealTransitionProps) {
-  const [revealStep, setRevealStep] = useState<RevealStep>('step_a');
-
+export function StageRevealTransition({
+  onProceedToCake,
+  skipCurtains = false,
+}: StageRevealTransitionProps) {
   useEffect(() => {
-    const burstTimer = window.setTimeout(() => {
-      playGrandRevealChime();
-      fireOpeningGoldBurst();
-    }, 320);
+    ambientMusic.startMusic();
+    const sparkleTimer = window.setTimeout(() => {
+      fireGoldenShimmer();
+    }, 400);
 
     return () => {
-      window.clearTimeout(burstTimer);
+      window.clearTimeout(sparkleTimer);
     };
   }, []);
 
-  function handleStepAClick(): void {
+  function handleMoveAhead(): void {
+    ambientMusic.primeOnGesture();
     playFestivePopSound();
-    fireSprinkleShower();
-    setRevealStep('step_b');
+    fireGoldenShimmer();
+    onProceedToCake();
   }
 
   return (
-    <div className="sanctuary-backdrop relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4 py-12 sm:px-6">
-      {/* Compact icon-only sound mute/unmute toggle */}
+    <div className="sanctuary-backdrop relative flex min-h-screen w-full items-center justify-center overflow-hidden px-5 py-12 sm:px-6">
+      {/* Discreet top-right icon-only audio & music toggle */}
       <SoundToggleButton />
 
-      {/* Expanding radial golden light bloom behind the stage */}
+      {/* Expanding soft radial twilight-gold light bloom */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute left-1/2 top-1/2 h-[36rem] w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(248, 214, 130, 0.36) 0%, rgba(212, 166, 84, 0.14) 38%, transparent 70%)',
+            'radial-gradient(circle, rgba(248, 214, 130, 0.28) 0%, rgba(212, 166, 84, 0.11) 40%, transparent 72%)',
         }}
-        initial={{ scale: 0.25, opacity: 0 }}
-        animate={{ scale: [0.25, 1.35, 1.12], opacity: [0, 0.95, 0.72] }}
-        transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
+        initial={{ scale: 0.35, opacity: 0 }}
+        animate={{ scale: [0.35, 1.25, 1.08], opacity: [0, 0.9, 0.68] }}
+        transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
       />
 
       {/* Twinkling starlight sparkles */}
@@ -167,8 +110,8 @@ export function StageRevealTransition({ onProceedToCake }: StageRevealTransition
               height: `${sparkle.sizePx * 3}px`,
             }}
             animate={{
-              opacity: [0.15, 0.95, 0.2],
-              scale: [0.7, 1.25, 0.75],
+              opacity: [0.15, 0.92, 0.2],
+              scale: [0.7, 1.22, 0.75],
               rotate: [0, 45, 90],
             }}
             transition={{
@@ -186,163 +129,102 @@ export function StageRevealTransition({ onProceedToCake }: StageRevealTransition
         ))}
       </div>
 
-      {/* Left Velvet-Indigo Stage Curtain parting smoothly */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-y-0 left-0 z-30 w-1/2 border-r-2 border-brass-300/60 shadow-[24px_0_60px_rgba(0,0,0,0.85)]"
-        style={{
-          background:
-            'repeating-linear-gradient(90deg, #0b1026 0px, #141c40 28px, #0a0f22 58px, #182148 86px)',
-        }}
-        initial={{ x: '0%' }}
-        animate={{ x: '-102%' }}
-        transition={{ duration: 1.35, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
-      >
-        <div className="absolute inset-y-0 right-1.5 w-px bg-brass-200/45" />
-      </motion.div>
-
-      {/* Right Velvet-Indigo Stage Curtain parting smoothly */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-y-0 right-0 z-30 w-1/2 border-l-2 border-brass-300/60 shadow-[-24px_0_60px_rgba(0,0,0,0.85)]"
-        style={{
-          background:
-            'repeating-linear-gradient(90deg, #182148 0px, #0a0f22 28px, #141c40 58px, #0b1026 86px)',
-        }}
-        initial={{ x: '0%' }}
-        animate={{ x: '102%' }}
-        transition={{ duration: 1.35, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
-      >
-        <div className="absolute inset-y-0 left-1.5 w-px bg-brass-200/45" />
-      </motion.div>
-
-      {/* Center Grand Reveal Sanctuary Card */}
-      <motion.main
-        initial={{ opacity: 0, scale: 0.92, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.9, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-20 flex w-full max-w-2xl flex-col items-center rounded-[2rem] border border-brass-300/30 bg-gradient-to-b from-twilight-900/80 via-twilight-900/70 to-twilight-950/88 px-7 py-12 text-center shadow-sanctuary backdrop-blur-2xl sm:px-12 sm:py-16"
-      >
-        {/* Inner hairline brass frame */}
-        <div
-          className="pointer-events-none absolute inset-3 rounded-[1.45rem] border border-brass-300/15"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-x-16 top-0 h-px bg-gradient-to-r from-transparent via-brass-200/80 to-transparent"
-          aria-hidden="true"
-        />
-
-        {/* Radiant Star Crest */}
-        <motion.div
-          initial={{ scale: 0.6, opacity: 0, rotate: -25 }}
-          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 170, damping: 16, delay: 0.75 }}
-          className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-brass-300/50 bg-gradient-to-b from-brass-300/25 to-brass-500/10 shadow-goldGlow"
-        >
-          <svg
-            viewBox="0 0 48 48"
-            className="h-10 w-10 text-brass-200"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
+      {/* Optional velvet-indigo curtains when rendered standalone */}
+      {!skipCurtains && (
+        <>
+          <motion.div
             aria-hidden="true"
+            className="pointer-events-none fixed inset-y-0 left-0 z-30 w-1/2 border-r-2 border-brass-300/60 shadow-[24px_0_60px_rgba(0,0,0,0.85)]"
+            style={{
+              background:
+                'repeating-linear-gradient(90deg, #0b1026 0px, #141c40 28px, #0a0f22 58px, #182148 86px)',
+            }}
+            initial={{ x: '0%' }}
+            animate={{ x: '-102%' }}
+            transition={{ duration: 1.35, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
           >
-            <path
-              fill="rgba(245, 226, 184, 0.25)"
-              d="M24 4 L28.5 19.5 L44 24 L28.5 28.5 L24 44 L19.5 28.5 L4 24 L19.5 19.5 Z"
-            />
-            <circle cx="24" cy="24" r="5" fill="#fae5b0" stroke="none" />
-          </svg>
+            <div className="absolute inset-y-0 right-1.5 w-px bg-brass-200/45" />
+          </motion.div>
+
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-y-0 right-0 z-30 w-1/2 border-l-2 border-brass-300/60 shadow-[-24px_0_60px_rgba(0,0,0,0.85)]"
+            style={{
+              background:
+                'repeating-linear-gradient(90deg, #182148 0px, #0a0f22 28px, #141c40 58px, #0b1026 86px)',
+            }}
+            initial={{ x: '0%' }}
+            animate={{ x: '102%' }}
+            transition={{ duration: 1.35, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
+          >
+            <div className="absolute inset-y-0 left-1.5 w-px bg-brass-200/45" />
+          </motion.div>
+        </>
+      )}
+
+      {/* Staggered 4-Beat Typographic Reveal */}
+      <main className="relative z-20 flex w-full max-w-2xl flex-col items-center text-center">
+        {/* Beat 1 — 0.4s */}
+        <motion.h1
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.85, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          className="font-serif text-4xl font-semibold leading-tight tracking-wide text-[#fff6df] drop-shadow-[0_6px_28px_rgba(246,196,92,0.35)] sm:text-5xl md:text-[3.45rem]"
+        >
+          Great job! All three seals are broken.
+        </motion.h1>
+
+        {/* Beat 2 — 1.6s */}
+        <motion.p
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.85, delay: 1.6, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-6 font-serif text-2xl font-medium tracking-wide text-brass-200 sm:text-3xl md:text-4xl"
+        >
+          Are you ready for the next stage?
+        </motion.p>
+
+        {/* Subtle golden hairline divider */}
+        <motion.div
+          initial={{ opacity: 0, scaleX: 0.4 }}
+          animate={{ opacity: 1, scaleX: 1 }}
+          transition={{ duration: 0.7, delay: 2.4, ease: 'easeOut' }}
+          className="my-7 flex w-40 items-center justify-center gap-3"
+          aria-hidden="true"
+        >
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-brass-300/65" />
+          <span className="h-1.5 w-1.5 rotate-45 bg-brass-200 shadow-[0_0_10px_rgba(245,226,184,0.9)]" />
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-brass-300/65" />
         </motion.div>
 
-        <p className="text-xs font-medium tracking-[0.28em] text-brass-300/90 uppercase">
-          Great Job! · All Three Seals Broken
-        </p>
+        {/* Beat 3 — 2.8s */}
+        <motion.p
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, delay: 2.8, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-lg font-serif text-xl italic leading-relaxed tracking-wide text-[#e5dfd0]/85 sm:text-2xl"
+        >
+          The night is still, and a quiet wish awaits…
+        </motion.p>
 
-        <h1 className="mt-4 font-serif text-4xl font-semibold leading-tight tracking-wide text-brass-200 sm:text-5xl md:text-[3.4rem]">
-          All Three Seals Unlocked —
-          <span className="mt-1 block bg-gradient-to-r from-brass-200 via-[#fff5d6] to-brass-300 bg-clip-text italic text-transparent">
-            Happy Birthday Dear
-          </span>
-        </h1>
-
-        <p className="mt-5 max-w-lg font-serif text-xl leading-relaxed text-[#ece4d4]/90 sm:text-2xl">
-          The midnight curtains have parted, and a warm table awaits you
-          under the twilight stars.
-        </p>
-
-        {/* Ornamental brass divider */}
-        <div className="my-8 flex w-48 items-center justify-center gap-3" aria-hidden="true">
-          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-brass-300/60" />
-          <span className="h-2 w-2 rotate-45 bg-brass-200 shadow-[0_0_10px_rgba(245,226,184,0.9)]" />
-          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-brass-300/60" />
-        </div>
-
-        {/* Two-Step Interactive Button Flow */}
-        <div className="min-h-[4.5rem] w-full max-w-sm">
-          <AnimatePresence mode="wait">
-            {revealStep === 'step_a' ? (
-              <motion.div
-                key="step-a"
-                initial={{ opacity: 0, y: 12, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -14, scale: 0.94 }}
-                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <motion.button
-                  type="button"
-                  onClick={handleStepAClick}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border border-brass-200/60 bg-gradient-to-r from-brass-500/35 via-brass-400/30 to-rose-400/25 px-7 py-4 font-serif text-2xl font-semibold tracking-wide text-brass-200 shadow-[0_14px_38px_-10px_rgba(212,166,84,0.45)] backdrop-blur-md transition hover:border-brass-200 hover:shadow-goldGlow focus:outline-none focus:ring-2 focus:ring-brass-300/70"
-                >
-                  {/* Festive sprinkle accent dots */}
-                  <span
-                    className="pointer-events-none absolute left-4 top-3 h-1.5 w-1.5 rounded-full bg-pink-300/90"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="pointer-events-none absolute right-6 top-2.5 h-1.5 w-1.5 rounded-full bg-amber-200/95"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="pointer-events-none absolute bottom-2.5 left-9 h-1 w-1 rounded-full bg-sky-300/90"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="pointer-events-none absolute bottom-3 right-10 h-1.5 w-1.5 rounded-full bg-violet-300/90"
-                    aria-hidden="true"
-                  />
-                  <span>Yay! Let&apos;s move ahead ✨</span>
-                </motion.button>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="step-b"
-                initial={{ opacity: 0, y: 18, scale: 0.92 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 18 }}
-                className="flex flex-col items-center gap-3"
-              >
-                <motion.button
-                  type="button"
-                  onClick={onProceedToCake}
-                  whileHover={{ scale: 1.035 }}
-                  whileTap={{ scale: 0.975 }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-brass-200/80 bg-gradient-to-b from-brass-200 via-brass-400 to-brass-500 px-8 py-4 font-serif text-2xl font-bold tracking-wide text-twilight-950 shadow-[0_18px_48px_-10px_rgba(245,226,184,0.65)] transition hover:from-[#fff4d4] hover:via-brass-300 hover:to-brass-400 focus:outline-none focus:ring-2 focus:ring-brass-200"
-                >
-                  <span>Let&apos;s Celebrate 🎂</span>
-                </motion.button>
-                <p className="font-serif text-sm italic tracking-wide text-brass-200/80">
-                  Your candles are already glowing on the next stage…
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </motion.main>
+        {/* Beat 4 — 3.8s */}
+        <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.8, delay: 3.8, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-10 w-full max-w-xs"
+        >
+          <motion.button
+            type="button"
+            onClick={handleMoveAhead}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-brass-200/80 bg-gradient-to-b from-brass-200 via-brass-400 to-brass-500 px-8 py-4 font-serif text-2xl font-bold tracking-wide text-twilight-950 shadow-[0_18px_46px_-10px_rgba(245,226,184,0.62)] transition hover:from-[#fff5d8] hover:via-brass-300 hover:to-brass-400 focus:outline-none focus:ring-2 focus:ring-brass-200"
+          >
+            <span>Let&apos;s Move Ahead ✨</span>
+          </motion.button>
+        </motion.div>
+      </main>
     </div>
   );
 }

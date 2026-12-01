@@ -663,3 +663,182 @@ export function playCandleIgniteSound(): void {
     osc.stop(start + note.durationSec + 0.04);
   }
 }
+
+/**
+ * Crisp metallic-and-stone strike impact tap played when clicking "Break the Seal".
+ */
+export function playSealStrikeSound(): void {
+  if (mutedState) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(240, now);
+  osc.frequency.exponentialRampToValueAtTime(92, now + 0.14);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.18, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.18);
+}
+
+/**
+ * Deep resonant carved-stone wall fracture and tumbling masonry rumble played
+ * as the sanctuary wall collapses after Seal 3 to unveil the velvet curtains.
+ */
+export function playWallCollapseSound(): void {
+  if (mutedState) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+
+  // Low-frequency stone crumble rumble
+  const duration = 1.25;
+  const samples = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, samples, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < samples; i += 1) {
+    const t = i / samples;
+    const envelope = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1)), 0.8) * (1 - t * 0.65);
+    data[i] = (Math.random() * 2 - 1) * envelope;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(420, now);
+  filter.frequency.exponentialRampToValueAtTime(95, now + duration);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.26, now + 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start(now);
+  noise.stop(now + duration + 0.04);
+
+  // Sub-bass masonry impact thump
+  const sub = ctx.createOscillator();
+  const subGain = ctx.createGain();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(86, now);
+  sub.frequency.exponentialRampToValueAtTime(34, now + 0.65);
+
+  subGain.gain.setValueAtTime(0.001, now);
+  subGain.gain.linearRampToValueAtTime(0.24, now + 0.02);
+  subGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.72);
+
+  sub.connect(subGain);
+  subGain.connect(ctx.destination);
+  sub.start(now);
+  sub.stop(now + 0.76);
+}
+
+/**
+ * Crisp crystalline tempered-glass clink / spiderweb fracture sound.
+ * Intensity 1-2 plays a sharp fracture ping; intensity 3 plays a cascading
+ * multi-shard shatter shimmer as the glass barrier breaks apart.
+ */
+export function playGlassClinkSound(intensity: 1 | 2 | 3): void {
+  if (mutedState) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+
+  // Sharp high-pass crystalline click transient
+  const clickDuration = 0.045;
+  const clickSamples = Math.floor(ctx.sampleRate * clickDuration);
+  const clickBuffer = ctx.createBuffer(1, clickSamples, ctx.sampleRate);
+  const clickData = clickBuffer.getChannelData(0);
+  for (let i = 0; i < clickSamples; i += 1) {
+    const progress = i / clickSamples;
+    clickData[i] = (Math.random() * 2 - 1) * Math.pow(1 - progress, 4);
+  }
+
+  const clickSrc = ctx.createBufferSource();
+  clickSrc.buffer = clickBuffer;
+
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.setValueAtTime(3600, now);
+
+  const clickGain = ctx.createGain();
+  clickGain.gain.setValueAtTime(0.001, now);
+  clickGain.gain.linearRampToValueAtTime(intensity === 3 ? 0.24 : 0.16, now + 0.003);
+  clickGain.gain.exponentialRampToValueAtTime(0.0005, now + clickDuration);
+
+  clickSrc.connect(hp);
+  hp.connect(clickGain);
+  clickGain.connect(ctx.destination);
+  clickSrc.start(now);
+  clickSrc.stop(now + clickDuration + 0.01);
+
+  // Inharmonic crystalline glass resonance partials
+  const basePartials: ReadonlyArray<{ readonly hz: number; readonly delay: number; readonly dur: number; readonly amp: number }> =
+    intensity === 1
+      ? [
+          { hz: 2280, delay: 0, dur: 0.22, amp: 0.07 },
+          { hz: 3710, delay: 0.015, dur: 0.18, amp: 0.05 },
+          { hz: 5140, delay: 0.03, dur: 0.14, amp: 0.032 },
+        ]
+      : intensity === 2
+        ? [
+            { hz: 2140, delay: 0, dur: 0.26, amp: 0.08 },
+            { hz: 3420, delay: 0.02, dur: 0.24, amp: 0.065 },
+            { hz: 4780, delay: 0.045, dur: 0.2, amp: 0.045 },
+            { hz: 6220, delay: 0.08, dur: 0.16, amp: 0.03 },
+          ]
+        : [
+            { hz: 2050, delay: 0, dur: 0.34, amp: 0.085 },
+            { hz: 3180, delay: 0.03, dur: 0.32, amp: 0.075 },
+            { hz: 4460, delay: 0.07, dur: 0.28, amp: 0.06 },
+            { hz: 5890, delay: 0.12, dur: 0.26, amp: 0.048 },
+            { hz: 3680, delay: 0.19, dur: 0.24, amp: 0.045 },
+            { hz: 5120, delay: 0.26, dur: 0.24, amp: 0.038 },
+            { hz: 6640, delay: 0.34, dur: 0.22, amp: 0.028 },
+          ];
+
+  for (const p of basePartials) {
+    const start = now + p.delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(p.hz, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(p.amp, start + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0004, start + p.dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + p.dur + 0.03);
+  }
+}

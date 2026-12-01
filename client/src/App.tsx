@@ -9,6 +9,7 @@ import { TwilightCeremonyStage } from './components/stages/TwilightCeremonyStage
 import { SealEmblem } from './components/visuals/SealEmblem';
 import { ApiError, fetchCountdownStatus, fetchQuestions } from './services/api';
 import type { CountdownStatus, PublicRiddle } from './types/api';
+import { ambientMusic } from './utils/ambientMusic';
 
 const SESSION_TOKEN_STORAGE_KEY = 'birthday_sanctuary_session_token';
 
@@ -66,6 +67,7 @@ export default function App() {
   }
 
   async function handleReplayFromSeals(): Promise<void> {
+    ambientMusic.stopMusic();
     try {
       const questions = await fetchQuestions();
       let storedToken: string | null = null;
@@ -132,6 +134,7 @@ export default function App() {
     const { payload } = appState;
     return (
       <StageRevealTransition
+        skipCurtains
         onProceedToCake={() => setAppState({ kind: 'twilight_ceremony', payload })}
       />
     );

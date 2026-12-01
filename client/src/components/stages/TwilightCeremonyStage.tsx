@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMicBlow } from '../../hooks/useMicBlow';
 import { ApiError, createWish, updateProgress } from '../../services/api';
 import type { CandleBlowMethod } from '../../types/api';
+import { ambientMusic } from '../../utils/ambientMusic';
 import {
   playCandleExtinguishSound,
   playCandleIgniteSound,
+  playFestivePopSound,
   playLanternIgniteChime,
 } from '../../utils/soundEffects';
 import { MatchboxIgniter } from '../shared/MatchboxIgniter';
@@ -36,14 +38,19 @@ export interface TwilightCeremonyStageProps {
 type CeremonyStep =
   | 'light_candles'
   | 'blow_candles'
-  | 'candles_out'
+  | 'candles_smoke'
+  | 'cake_exiting'
+  | 'wish_interlude'
   | 'lantern_unlit'
   | 'lantern_igniting'
   | 'lantern_released';
 
 const HOLD_FILL_SECONDS = 1.8;
 const DECAY_PER_SECOND = 0.24;
-const SMOKE_PAUSE_MS = 2_100;
+const SMOKE_HOLD_MS = 1_800; // 0.0s -> 1.8s: rising smoke wisps + cheerful celebratory music begins
+const CAKE_EXIT_MS = 1_200; // 1.8s -> 3.0s: birthday cake fades & lowers smoothly out of view
+const READY_PROMPT_DELAY_MS = 3_400; // Let "send your wish into the sky" linger warmly for 3.4s before asking "Are you ready?"
+const INTERLUDE_EXIT_MS = 480;
 const IGNITION_BLOOM_MS = 1_050;
 
 const LANTERN_SPARKLE_COLORS = ['#fff5d6', '#f5e2b8', '#f5b942', '#fb923c', '#c4b5fd'];
@@ -98,6 +105,8 @@ export function TwilightCeremonyStage({
 }: TwilightCeremonyStageProps) {
   const [step, setStep] = useState<CeremonyStep>('light_candles');
   const [matchLit, setMatchLit] = useState<boolean>(false);
+  const [showReadyQuestion, setShowReadyQuestion] = useState<boolean>(false);
+  const [interludeFading, setInterludeFading] = useState<boolean>(false);
   const [skyImageFailed, setSkyImageFailed] = useState<boolean>(false);
   const [blowProgress, setBlowProgress] = useState<number>(0);
   const [isHolding, setIsHolding] = useState<boolean>(false);
@@ -112,20 +121,25 @@ export function TwilightCeremonyStage({
   const isHoldingRef = useRef<boolean>(false);
   const isMicBlowingRef = useRef<boolean>(false);
   const decayRafRef = useRef<number | null>(null);
-  const phaseTimerRef = useRef<number | null>(null);
+  const phaseTimersRef = useRef<number[]>([]);
 
-  const clearPhaseTimer = useCallback((): void => {
-    if (phaseTimerRef.current !== null) {
-      window.clearTimeout(phaseTimerRef.current);
-      phaseTimerRef.current = null;
+  const clearPhaseTimers = useCallback((): void => {
+    for (const id of phaseTimersRef.current) {
+      window.clearTimeout(id);
     }
+    phaseTimersRef.current = [];
+  }, []);
+
+  const schedulePhaseTimer = useCallback((fn: () => void, delayMs: number): void => {
+    const id = window.setTimeout(fn, delayMs);
+    phaseTimersRef.current.push(id);
   }, []);
 
   useEffect(() => {
     return () => {
-      clearPhaseTimer();
+      clearPhaseTimers();
     };
-  }, [clearPhaseTimer]);
+  }, [clearPhaseTimers]);
 
   const persistCandleProgress = useCallback(
     async (method: CandleBlowMethod): Promise<void> => {
@@ -168,17 +182,35 @@ export function TwilightCeremonyStage({
       setIsMicBlowing(false);
       isHoldingRef.current = false;
       isMicBlowingRef.current = false;
-      setStep('candles_out');
 
+      // 0.0s – 1.8s: Extinguish into rising smoke wisps & immediately start upbeat celebratory music
+      setStep('candles_smoke');
+      setShowReadyQuestion(false);
+      setInterludeFading(false);
       playCandleExtinguishSound();
+      ambientMusic.startCelebrationMusic();
       void persistCandleProgress(method);
 
-      clearPhaseTimer();
-      phaseTimerRef.current = window.setTimeout(() => {
-        setStep('lantern_unlit');
-      }, SMOKE_PAUSE_MS);
+      clearPhaseTimers();
+
+      // 1.8s – 3.0s: Smoothly fade & lower the birthday cake out of view
+      schedulePhaseTimer(() => {
+        setStep('cake_exiting');
+      }, SMOKE_HOLD_MS);
+
+      // 3.0s+: Show "It's time to send your wish into the sky… ✨" and let it linger warmly
+      schedulePhaseTimer(() => {
+        setShowReadyQuestion(false);
+        setInterludeFading(false);
+        setStep('wish_interlude');
+      }, SMOKE_HOLD_MS + CAKE_EXIT_MS);
+
+      // After letting the sky-wish message stay for 3.4s, ask "Are you ready?" and wait for her Yes
+      schedulePhaseTimer(() => {
+        setShowReadyQuestion(true);
+      }, SMOKE_HOLD_MS + CAKE_EXIT_MS + READY_PROMPT_DELAY_MS);
     },
-    [clearPhaseTimer, persistCandleProgress],
+    [clearPhaseTimers, persistCandleProgress, schedulePhaseTimer],
   );
 
   const handleMicProgressDelta = useCallback(
@@ -252,6 +284,8 @@ export function TwilightCeremonyStage({
   function handleCandlesIgnited(): void {
     setSyncNotice(null);
     setMatchLit(false);
+    // Smoothly duck & pause ambient music over 0.4s so speaker output never interferes with mic blow detection
+    ambientMusic.pauseForBlowout();
     playCandleIgniteSound();
     setStep('blow_candles');
   }
@@ -269,6 +303,20 @@ export function TwilightCeremonyStage({
     setIsHolding(false);
   }
 
+  function handleReadyForLantern(): void {
+    if (step !== 'wish_interlude' || interludeFading) {
+      return;
+    }
+    playFestivePopSound();
+    setInterludeFading(true);
+    clearPhaseTimers();
+    schedulePhaseTimer(() => {
+      setShowReadyQuestion(false);
+      setInterludeFading(false);
+      setStep('lantern_unlit');
+    }, INTERLUDE_EXIT_MS);
+  }
+
   function handleIgniteLantern(): void {
     if (step !== 'lantern_unlit') {
       return;
@@ -278,9 +326,11 @@ export function TwilightCeremonyStage({
     setMatchLit(false);
     setStep('lantern_igniting');
     playLanternIgniteChime();
+    // Intensify celebration melody right as the sky lantern ignites and prepares to lift off
+    ambientMusic.intensifyCelebrationMusic();
 
-    clearPhaseTimer();
-    phaseTimerRef.current = window.setTimeout(() => {
+    clearPhaseTimers();
+    schedulePhaseTimer(() => {
       setStep('lantern_released');
       fireLanternReleaseSparkles();
       void persistLanternWish();
@@ -288,10 +338,16 @@ export function TwilightCeremonyStage({
   }
 
   const showingCake =
-    step === 'light_candles' || step === 'blow_candles' || step === 'candles_out';
+    step === 'light_candles' ||
+    step === 'blow_candles' ||
+    step === 'candles_smoke' ||
+    step === 'cake_exiting';
+  const cakeExiting = step === 'cake_exiting';
   const candlesLit = step === 'blow_candles';
   const candlesExtinguished =
-    step === 'candles_out' ||
+    step === 'candles_smoke' ||
+    step === 'cake_exiting' ||
+    step === 'wish_interlude' ||
     step === 'lantern_unlit' ||
     step === 'lantern_igniting' ||
     step === 'lantern_released';
@@ -358,7 +414,9 @@ export function TwilightCeremonyStage({
         animate={{
           opacity:
             (step === 'light_candles' && !matchLit) ||
-            step === 'candles_out' ||
+            step === 'candles_smoke' ||
+            step === 'cake_exiting' ||
+            step === 'wish_interlude' ||
             (step === 'lantern_unlit' && !matchLit)
               ? 0.18
               : step === 'lantern_igniting'
@@ -387,37 +445,46 @@ export function TwilightCeremonyStage({
       <header className="relative z-20 mx-auto flex w-full max-w-3xl flex-col items-center px-5 pt-6 text-center sm:pt-8">
         <AnimatePresence mode="wait">
           {step === 'lantern_released' ? (
-            <motion.div
+            <div
               key="final-blessing"
-              initial={{ opacity: 0, y: 20, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 1.25, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-3 flex flex-col items-center sm:mt-6"
+              className="mt-2 flex flex-col items-center sm:mt-5"
             >
-              <span className="text-[11px] font-medium tracking-[0.32em] text-brass-200/90 uppercase drop-shadow">
-                Carried Into the Endless Night Sky
-              </span>
-              <p className="mt-2 font-serif text-3xl font-bold tracking-[0.14em] text-[#fff6db] uppercase drop-shadow-[0_4px_24px_rgba(246,196,92,0.72)] sm:text-4xl">
-                Happy Birthday
-              </p>
-              <h1 className="mt-2.5 max-w-xl font-serif text-2xl font-medium italic leading-snug tracking-wide text-[#fff7e2]/95 drop-shadow-[0_4px_20px_rgba(0,0,0,0.7)] sm:text-3xl sm:leading-snug">
-                &ldquo;May your wish come true, and may your life get filled with uncounted
-                number of joys.&rdquo;
-              </h1>
-              <div
-                className="mt-4 flex w-40 items-center justify-center gap-3"
-                aria-hidden="true"
+              {/* Step 1: Celebratory "Happy Birthday Dear" entrance */}
+              <motion.p
+                initial={{ opacity: 0, y: 20, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 1.0, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className="font-serif text-4xl font-bold tracking-wide text-[#fff7df] drop-shadow-[0_4px_28px_rgba(246,196,92,0.8)] sm:text-5xl"
               >
-                <span className="h-px flex-1 bg-gradient-to-r from-transparent to-brass-200/75" />
-                <span className="h-2 w-2 rotate-45 bg-brass-200 shadow-[0_0_12px_rgba(245,226,184,0.95)]" />
-                <span className="h-px flex-1 bg-gradient-to-l from-transparent to-brass-200/75" />
-              </div>
-            </motion.div>
-          ) : (
+                Happy Birthday Dear
+              </motion.p>
+
+              {/* Step 2 (~1.4s later): Personal blessing text rises smoothly underneath */}
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 1.15, delay: 1.85, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-3 flex flex-col items-center"
+              >
+                <h1 className="max-w-xl font-serif text-xl font-medium italic leading-snug tracking-wide text-[#fff7e2]/95 drop-shadow-[0_4px_20px_rgba(0,0,0,0.75)] sm:text-3xl sm:leading-snug">
+                  &ldquo;May your wish come true, and may your life get filled with uncounted
+                  number of joys.&rdquo;
+                </h1>
+                <div
+                  className="mt-3.5 flex w-40 items-center justify-center gap-3"
+                  aria-hidden="true"
+                >
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-brass-200/75" />
+                  <span className="h-2 w-2 rotate-45 bg-brass-200 shadow-[0_0_12px_rgba(245,226,184,0.95)]" />
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-brass-200/75" />
+                </div>
+              </motion.div>
+            </div>
+          ) : step === 'wish_interlude' ? null : (
             <motion.div
               key={step}
               initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
+              animate={{ opacity: cakeExiting ? 0 : 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               className="flex flex-col items-center"
@@ -425,7 +492,9 @@ export function TwilightCeremonyStage({
               <span className="text-[11px] font-medium tracking-[0.3em] text-brass-300/85 uppercase">
                 {step === 'light_candles'
                   ? 'Twilight Terrace Ceremony · Step I'
-                  : step === 'blow_candles' || step === 'candles_out'
+                  : step === 'blow_candles' ||
+                      step === 'candles_smoke' ||
+                      step === 'cake_exiting'
                     ? 'Twilight Terrace Ceremony · Step II'
                     : 'Twilight Terrace Ceremony · Final Step'}
               </span>
@@ -436,7 +505,8 @@ export function TwilightCeremonyStage({
                     ? 'Bring the glowing flame to the candle wicks…'
                     : 'Strike a match to light your birthday candles')}
                 {step === 'blow_candles' && 'Make your wish and blow!'}
-                {step === 'candles_out' && 'Your secret wish rises on the quiet smoke...'}
+                {(step === 'candles_smoke' || step === 'cake_exiting') &&
+                  'Your secret wish rises on the quiet smoke...'}
                 {step === 'lantern_unlit' &&
                   (matchLit
                     ? "Touch the flame to the lantern's base to release it…"
@@ -454,27 +524,89 @@ export function TwilightCeremonyStage({
         </AnimatePresence>
       </header>
 
+      {/* Centered Poetic Sky-Wish Interlude + Interactive "Are you ready?" Confirmation */}
+      {step === 'wish_interlude' && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center px-6 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={
+              interludeFading
+                ? { opacity: 0, y: -14, scale: 0.98 }
+                : { opacity: 1, y: 0, scale: 1 }
+            }
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="flex max-w-2xl flex-col items-center"
+          >
+            <p className="font-serif text-3xl font-semibold italic leading-snug tracking-wide text-[#fff7e2] drop-shadow-[0_4px_28px_rgba(246,196,92,0.68)] sm:text-5xl">
+              It&apos;s time to send your wish into the sky… ✨
+            </p>
+            <div
+              className="mt-6 h-px w-40 bg-gradient-to-r from-transparent via-brass-200/80 to-transparent"
+              aria-hidden="true"
+            />
+
+            {showReadyQuestion && (
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-7 flex w-full max-w-xs flex-col items-center gap-5"
+              >
+                <p className="font-serif text-2xl font-medium tracking-wide text-brass-200 sm:text-3xl">
+                  Are you ready?
+                </p>
+                <motion.button
+                  type="button"
+                  onClick={handleReadyForLantern}
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.55, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ scale: 1.035 }}
+                  whileTap={{ scale: 0.97 }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-brass-200/80 bg-gradient-to-b from-brass-200 via-brass-400 to-brass-500 px-8 py-4 font-serif text-2xl font-bold tracking-wide text-twilight-950 shadow-[0_18px_46px_-10px_rgba(245,226,184,0.68)] transition hover:from-[#fff5d8] hover:via-brass-300 hover:to-brass-400 focus:outline-none focus:ring-2 focus:ring-brass-200"
+                >
+                  <span>Yes, I&apos;m Ready! ✨</span>
+                </motion.button>
+              </motion.div>
+            )}
+          </motion.div>
+        </div>
+      )}
+
       {/* Middle & Lower Foreground Terrace Scene — morphs into Cloud-Nestled Portrait Finale on lantern release */}
       <section className="relative z-20 mt-auto flex w-full flex-col items-center px-4 pb-6 pt-2 sm:px-6 sm:pb-8">
         {step === 'lantern_released' ? (
           <CloudPortraitShowcase />
-        ) : (
+        ) : step === 'wish_interlude' ? null : (
           /* Table Stage Container holding Framed Portrait beside Active Centerpiece */
-          <div className="relative flex w-full max-w-4xl flex-col items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            className="relative flex w-full max-w-4xl flex-col items-center"
+          >
             <div className="relative z-20 flex w-full flex-row items-end justify-center gap-3 sm:gap-10">
               {/* Her Framed Birthday Portrait resting on the left of the terrace table */}
               <div className="mb-2 shrink-0 sm:mb-3">
                 <FramedPortrait lighting={portraitLighting} />
               </div>
 
-              {/* Active Centerpiece Slot: Lit/Blown Cake -> Unlit/Ignited Sky Lantern */}
+              {/* Active Centerpiece Slot: Lit/Blown Cake (fades & lowers smoothly) -> Unlit/Ignited Sky Lantern */}
               <div className="flex min-h-[215px] w-full max-w-[235px] items-end justify-center sm:min-h-[295px] sm:max-w-[330px]">
                 {showingCake ? (
                   <motion.div
                     key="terrace-cake"
                     initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                    animate={
+                      cakeExiting
+                        ? { opacity: 0, y: 24, scale: 0.96 }
+                        : { opacity: 1, y: 0, scale: 1 }
+                    }
+                    transition={
+                      cakeExiting
+                        ? { duration: 1.15, ease: [0.22, 1, 0.36, 1] }
+                        : { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
+                    }
                     className="w-full"
                   >
                     <BirthdayCakeSvg
@@ -489,9 +621,9 @@ export function TwilightCeremonyStage({
                 ) : (
                   <motion.div
                     key="terrace-lantern"
-                    initial={{ opacity: 0, x: 32, scale: 0.92 }}
-                    animate={{ opacity: 1, x: 0, scale: 1 }}
-                    transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, y: 22, scale: 0.92 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
                     className="flex w-full items-end justify-center pb-2"
                   >
                     <SkyLanternSvg
@@ -526,7 +658,7 @@ export function TwilightCeremonyStage({
                 }}
               />
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* Sequential Ceremony Controls Tray (no mode="wait" so infinite child animations can never block transitions) */}
@@ -669,16 +801,15 @@ export function TwilightCeremonyStage({
               </motion.div>
             )}
 
-            {/* Brief Smoke Wisp Pause before Cake Exits */}
-            {step === 'candles_out' && (
+            {/* Brief Smoke Wisp Pause (0.0s - 1.8s) */}
+            {step === 'candles_smoke' && (
               <motion.p
                 key="controls-smoke"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
                 className="py-4 text-center font-serif text-lg italic text-brass-200/85"
               >
-                Preparing your sky lantern on the terrace…
+                Warm smoke drifts upward into the twilight…
               </motion.p>
             )}
 

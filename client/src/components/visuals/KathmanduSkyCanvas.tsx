@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { ambientMusic } from '../../utils/ambientMusic';
 
 export interface KathmanduSkyCanvasProps {
   /** Triggers the hero paper sky lantern to ascend and starts the continuous Firework Climax */
@@ -576,6 +577,13 @@ export function KathmanduSkyCanvas({
 
         if (rocket.y <= rocket.targetY || rocket.vy >= -30) {
           explodeFireworkRocket(rocket, fireworkParticles);
+          const boomIntensity =
+            rocket.pattern === 'willow_cascade'
+              ? 0.95
+              : rocket.pattern === 'peony_burst'
+                ? 0.85
+                : 0.72;
+          ambientMusic.playFireworkExplosion(boomIntensity);
           rockets.splice(i, 1);
         }
       }

@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { isSoundMuted, toggleSoundMuted } from '../../utils/soundEffects';
+import { ambientMusic } from '../../utils/ambientMusic';
+import { isSoundMuted, setSoundMuted } from '../../utils/soundEffects';
 
 /**
- * Compact icon-only circular sound mute/unmute toggle pinned neatly in the
- * top-right corner so it stays unobtrusive on mobile viewports.
+ * Compact icon-only circular mute/unmute toggle pinned discreetly in the
+ * top-right corner, controlling both procedural SFX and ambient background music.
  */
 export function SoundToggleButton() {
-  const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
+  const [muted, setMuted] = useState<boolean>(() => isSoundMuted() || ambientMusic.isMuted);
 
   function handleToggle(): void {
-    setMuted(toggleSoundMuted());
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    setSoundMuted(nextMuted);
+    ambientMusic.setMuted(nextMuted);
   }
 
   return (
@@ -18,8 +22,8 @@ export function SoundToggleButton() {
         type="button"
         onClick={handleToggle}
         aria-pressed={!muted}
-        aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-        title={muted ? 'Unmute sound' : 'Mute sound'}
+        aria-label={muted ? 'Unmute audio and music' : 'Mute audio and music'}
+        title={muted ? 'Unmute audio' : 'Mute audio'}
         className="flex h-9 w-9 items-center justify-center rounded-full border border-brass-400/30 bg-twilight-950/70 text-brass-200/90 backdrop-blur-md transition hover:border-brass-300/60 hover:bg-twilight-900/85 hover:text-brass-200 focus:outline-none focus:ring-2 focus:ring-brass-400/50 sm:h-10 sm:w-10"
       >
         {muted ? (
