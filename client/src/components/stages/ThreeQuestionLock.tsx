@@ -210,6 +210,8 @@ export function ThreeQuestionLock({
   }
 
   useEffect(() => {
+    // Safely ensure /music/reveal.mp3 is playing if Stage 2 was entered directly
+    ambientMusic.startMusic();
     return () => {
       clearPendingTimers();
     };
@@ -332,7 +334,6 @@ export function ThreeQuestionLock({
 
         scheduleTimer(() => {
           setWallPhase('curtains_open');
-          ambientMusic.startMusic();
         }, 1900);
 
         scheduleTimer(() => {

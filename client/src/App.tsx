@@ -67,7 +67,7 @@ export default function App() {
   }
 
   async function handleReplayFromSeals(): Promise<void> {
-    ambientMusic.stopMusic();
+    ambientMusic.startMusic();
     try {
       const questions = await fetchQuestions();
       let storedToken: string | null = null;

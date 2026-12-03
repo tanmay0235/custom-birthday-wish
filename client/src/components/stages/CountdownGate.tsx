@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useAnimation } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, createSession, fetchCountdownStatus } from '../../services/api';
 import type { CountdownStatus } from '../../types/api';
+import { ambientMusic } from '../../utils/ambientMusic';
 import './CountdownGate.css';
 
 export interface CountdownGateProps {
@@ -120,8 +121,13 @@ export function CountdownGate({
     setStarting(true);
     setStartError(null);
 
+    // Prime audio synchronously inside the user tap gesture for reliable mobile playback
+    ambientMusic.primeOnGesture();
+
     try {
       const session = await createSession();
+      // Start /music/reveal.mp3 right as she enters the Three-Seal Trivia stage
+      ambientMusic.startMusic();
       await onStartCelebration(session.sessionToken);
     } catch (error: unknown) {
       if (error instanceof ApiError && error.code === 'COUNTDOWN_LOCKED') {
