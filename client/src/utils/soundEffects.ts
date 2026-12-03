@@ -597,6 +597,79 @@ export function playMatchScratchSound(): void {
 }
 
 /**
+ * Soft wick ignition puff + ascending warm note for lighting an individual candle.
+ * The final candle blooms into a gentle resolving golden triad.
+ */
+export function playSingleCandleIgniteSound(litNumber: number, totalCandles: number): void {
+  if (mutedState) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+
+  // Soft warm wick flame-catch puff
+  const puffDuration = 0.2;
+  const puffSamples = Math.floor(ctx.sampleRate * puffDuration);
+  const puffBuffer = ctx.createBuffer(1, puffSamples, ctx.sampleRate);
+  const puffData = puffBuffer.getChannelData(0);
+  for (let i = 0; i < puffSamples; i += 1) {
+    const t = i / puffSamples;
+    puffData[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t);
+  }
+
+  const puffSrc = ctx.createBufferSource();
+  puffSrc.buffer = puffBuffer;
+
+  const puffFilter = ctx.createBiquadFilter();
+  puffFilter.type = 'lowpass';
+  puffFilter.frequency.setValueAtTime(640, now);
+  puffFilter.frequency.exponentialRampToValueAtTime(210, now + puffDuration);
+
+  const puffGain = ctx.createGain();
+  puffGain.gain.setValueAtTime(0.001, now);
+  puffGain.gain.linearRampToValueAtTime(0.11, now + 0.03);
+  puffGain.gain.exponentialRampToValueAtTime(0.0008, now + puffDuration);
+
+  puffSrc.connect(puffFilter);
+  puffFilter.connect(puffGain);
+  puffGain.connect(ctx.destination);
+  puffSrc.start(now);
+  puffSrc.stop(now + puffDuration + 0.02);
+
+  // Ascending warm bell tones as each candle catches fire
+  const scaleFrequencies = [523.25, 659.25, 783.99, 987.77];
+  const baseFreq = scaleFrequencies[Math.min(litNumber - 1, scaleFrequencies.length - 1)] ?? 523.25;
+  const isFinal = litNumber >= totalCandles;
+
+  const notes: readonly ChimePartial[] = isFinal
+    ? [
+        { frequency: baseFreq, delaySec: 0.02, durationSec: 0.95, peakGain: 0.095, type: 'sine' },
+        { frequency: 1046.5, delaySec: 0.09, durationSec: 1.1, peakGain: 0.07, type: 'triangle' },
+      ]
+    : [{ frequency: baseFreq, delaySec: 0.02, durationSec: 0.65, peakGain: 0.09, type: 'sine' }];
+
+  for (const note of notes) {
+    const start = now + note.delaySec;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = note.type;
+    osc.frequency.setValueAtTime(note.frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(note.peakGain, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0005, start + note.durationSec);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + note.durationSec + 0.04);
+  }
+}
+
+/**
  * Warm wick ignition bloom + golden sparkle chime when the lit match touches the candles.
  */
 export function playCandleIgniteSound(): void {

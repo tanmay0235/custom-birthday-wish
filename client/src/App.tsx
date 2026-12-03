@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  SmokeTransitionVeil,
+  type SmokeVeilPhase,
+} from './components/shared/SmokeTransitionVeil';
 import { CountdownGate } from './components/stages/CountdownGate';
 import { StageRevealTransition } from './components/stages/StageRevealTransition';
 import {
@@ -12,6 +16,13 @@ import type { CountdownStatus, PublicRiddle } from './types/api';
 import { ambientMusic } from './utils/ambientMusic';
 
 const SESSION_TOKEN_STORAGE_KEY = 'birthday_sanctuary_session_token';
+const SMOKE_PEAK_COVERAGE_MS = 700;
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 type AppState =
   | { readonly kind: 'loading' }
@@ -27,6 +38,8 @@ type AppState =
 
 export default function App() {
   const [appState, setAppState] = useState<AppState>({ kind: 'loading' });
+  const [smokePhase, setSmokePhase] = useState<SmokeVeilPhase>('idle');
+  const smokeStartedAtRef = useRef<number | null>(null);
 
   const loadGate = useCallback(async () => {
     setAppState({ kind: 'loading' });
@@ -46,6 +59,21 @@ export default function App() {
     void loadGate();
   }, [loadGate]);
 
+  const handleBeginSmokeTransition = useCallback((): void => {
+    smokeStartedAtRef.current = performance.now();
+    setSmokePhase('enveloping');
+  }, []);
+
+  const handleCancelSmokeTransition = useCallback((): void => {
+    smokeStartedAtRef.current = null;
+    setSmokePhase((current) => (current === 'enveloping' ? 'parting' : 'idle'));
+  }, []);
+
+  const handleSmokePartingComplete = useCallback((): void => {
+    smokeStartedAtRef.current = null;
+    setSmokePhase('idle');
+  }, []);
+
   async function handleStartCelebration(sessionToken: string): Promise<void> {
     try {
       window.sessionStorage.setItem(SESSION_TOKEN_STORAGE_KEY, sessionToken);
@@ -54,7 +82,22 @@ export default function App() {
     }
 
     const questions = await fetchQuestions();
+
+    // Hold the stage swap until the smoke clouds reach full peak coverage (~700ms)
+    const startedAt = smokeStartedAtRef.current;
+    if (startedAt !== null) {
+      const elapsed = performance.now() - startedAt;
+      const remainingToPeak = Math.max(0, SMOKE_PEAK_COVERAGE_MS - elapsed);
+      if (remainingToPeak > 0) {
+        await delayMs(remainingToPeak);
+      }
+    }
+
     setAppState({ kind: 'stage2_lock', questions, sessionToken });
+
+    // Let React paint the stone wall behind peak smoke before parting outward
+    await delayMs(45);
+    setSmokePhase('parting');
   }
 
   function handleStage2Unlocked(payload: Stage2UnlockedPayload): void {
@@ -90,8 +133,10 @@ export default function App() {
     }
   }
 
+  let stageView: JSX.Element;
+
   if (appState.kind === 'loading') {
-    return (
+    stageView = (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAFC] px-6 text-center">
         <SealEmblem sealOrder={1} state="verifying" size="sm" className="mb-5" />
         <p className="font-serif text-xl italic tracking-wide text-slate-600">
@@ -99,19 +144,17 @@ export default function App() {
         </p>
       </div>
     );
-  }
-
-  if (appState.kind === 'countdown_gate') {
-    return (
+  } else if (appState.kind === 'countdown_gate') {
+    stageView = (
       <CountdownGate
         initialStatus={appState.status}
+        onBeginSmokeTransition={handleBeginSmokeTransition}
+        onCancelSmokeTransition={handleCancelSmokeTransition}
         onStartCelebration={handleStartCelebration}
       />
     );
-  }
-
-  if (appState.kind === 'error') {
-    return (
+  } else if (appState.kind === 'error') {
+    stageView = (
       <div className="flex min-h-screen items-center justify-center bg-[#FAFAFC] px-4 py-10">
         <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
           <h1 className="font-serif text-3xl font-semibold text-slate-900">
@@ -128,33 +171,39 @@ export default function App() {
         </div>
       </div>
     );
-  }
-
-  if (appState.kind === 'stage_reveal') {
+  } else if (appState.kind === 'stage_reveal') {
     const { payload } = appState;
-    return (
+    stageView = (
       <StageRevealTransition
         skipCurtains
         onProceedToCake={() => setAppState({ kind: 'twilight_ceremony', payload })}
       />
     );
-  }
-
-  if (appState.kind === 'twilight_ceremony') {
+  } else if (appState.kind === 'twilight_ceremony') {
     const { payload } = appState;
-    return (
+    stageView = (
       <TwilightCeremonyStage
         sessionToken={payload.sessionToken}
         onReplayFromSeals={() => void handleReplayFromSeals()}
       />
     );
+  } else {
+    stageView = (
+      <ThreeQuestionLock
+        questions={appState.questions}
+        sessionToken={appState.sessionToken}
+        onUnlocked={handleStage2Unlocked}
+      />
+    );
   }
 
   return (
-    <ThreeQuestionLock
-      questions={appState.questions}
-      sessionToken={appState.sessionToken}
-      onUnlocked={handleStage2Unlocked}
-    />
+    <>
+      {stageView}
+      <SmokeTransitionVeil
+        phase={smokePhase}
+        onPartingComplete={handleSmokePartingComplete}
+      />
+    </>
   );
 }

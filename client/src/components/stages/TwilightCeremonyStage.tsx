@@ -1,23 +1,24 @@
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMicBlow } from '../../hooks/useMicBlow';
 import { ApiError, createWish, updateProgress } from '../../services/api';
 import type { CandleBlowMethod } from '../../types/api';
 import { ambientMusic } from '../../utils/ambientMusic';
 import {
   playCandleExtinguishSound,
-  playCandleIgniteSound,
   playFestivePopSound,
   playLanternIgniteChime,
+  playSingleCandleIgniteSound,
 } from '../../utils/soundEffects';
 import { MatchboxIgniter } from '../shared/MatchboxIgniter';
 import { SoundToggleButton } from '../ui/SoundToggleButton';
-import { BirthdayCakeSvg } from '../visuals/BirthdayCakeSvg';
+import { BirthdayCakeSvg, CAKE_CANDLE_COUNT } from '../visuals/BirthdayCakeSvg';
 import { CloudPortraitShowcase } from '../visuals/CloudPortraitShowcase';
 import { FramedPortrait, type PortraitLightingMode } from '../visuals/FramedPortrait';
 import { KathmanduSkyCanvas } from '../visuals/KathmanduSkyCanvas';
 import { SkyLanternSvg, type LanternVisualState } from '../visuals/SkyLanternSvg';
+import './TwilightCeremonyStage.css';
 
 /**
  * Optional twilight night-sky backdrop imported via Vite glob so the build
@@ -104,6 +105,9 @@ export function TwilightCeremonyStage({
   onReplayFromSeals,
 }: TwilightCeremonyStageProps) {
   const [step, setStep] = useState<CeremonyStep>('light_candles');
+  const [litCandles, setLitCandles] = useState<readonly boolean[]>(() =>
+    Array.from({ length: CAKE_CANDLE_COUNT }, () => false),
+  );
   const [matchLit, setMatchLit] = useState<boolean>(false);
   const [showReadyQuestion, setShowReadyQuestion] = useState<boolean>(false);
   const [interludeFading, setInterludeFading] = useState<boolean>(false);
@@ -114,8 +118,21 @@ export function TwilightCeremonyStage({
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const stageBoundsRef = useRef<HTMLDivElement | null>(null);
-  const wickZoneRef = useRef<HTMLDivElement | null>(null);
+  const candleWickRef0 = useRef<HTMLDivElement | null>(null);
+  const candleWickRef1 = useRef<HTMLDivElement | null>(null);
+  const candleWickRef2 = useRef<HTMLDivElement | null>(null);
   const fuelCellRef = useRef<HTMLDivElement | null>(null);
+
+  const candleWickRefs = useMemo(
+    () => [candleWickRef0, candleWickRef1, candleWickRef2],
+    [],
+  );
+  const lanternTargetRefs = useMemo(() => [fuelCellRef], []);
+
+  const litCandlesRef = useRef<boolean[]>(
+    Array.from({ length: CAKE_CANDLE_COUNT }, () => false),
+  );
+  const allCandlesTriggeredRef = useRef<boolean>(false);
   const progressRef = useRef<number>(0);
   const extinguishedRef = useRef<boolean>(false);
   const isHoldingRef = useRef<boolean>(false);
@@ -281,13 +298,34 @@ export function TwilightCeremonyStage({
     };
   }, [step, completeExtinguish]);
 
-  function handleCandlesIgnited(): void {
+  function handleIgniteCandle(index: number): void {
+    if (
+      step !== 'light_candles' ||
+      index < 0 ||
+      index >= CAKE_CANDLE_COUNT ||
+      litCandlesRef.current[index]
+    ) {
+      return;
+    }
+
     setSyncNotice(null);
-    setMatchLit(false);
-    // Smoothly duck & pause ambient music over 0.4s so speaker output never interferes with mic blow detection
-    ambientMusic.pauseForBlowout();
-    playCandleIgniteSound();
-    setStep('blow_candles');
+    litCandlesRef.current[index] = true;
+    const nextLit = [...litCandlesRef.current];
+    setLitCandles(nextLit);
+
+    const litCount = nextLit.filter(Boolean).length;
+    playSingleCandleIgniteSound(litCount, CAKE_CANDLE_COUNT);
+
+    // Once the final candle catches fire, pause music for mic listening, let the matchbox fade out, and reveal blow-out controls
+    if (litCount >= CAKE_CANDLE_COUNT && !allCandlesTriggeredRef.current) {
+      allCandlesTriggeredRef.current = true;
+      setMatchLit(false);
+      ambientMusic.pauseForBlowout();
+      clearPhaseTimers();
+      schedulePhaseTimer(() => {
+        setStep('blow_candles');
+      }, 480);
+    }
   }
 
   function handleHoldStart(): void {
@@ -343,7 +381,8 @@ export function TwilightCeremonyStage({
     step === 'candles_smoke' ||
     step === 'cake_exiting';
   const cakeExiting = step === 'cake_exiting';
-  const candlesLit = step === 'blow_candles';
+  const litCandleCount = litCandles.filter(Boolean).length;
+  const anyCandleLit = litCandleCount > 0;
   const candlesExtinguished =
     step === 'candles_smoke' ||
     step === 'cake_exiting' ||
@@ -362,7 +401,7 @@ export function TwilightCeremonyStage({
         : 'unlit';
 
   const portraitLighting: PortraitLightingMode =
-    step === 'blow_candles' || (step === 'light_candles' && matchLit)
+    step === 'blow_candles' || (step === 'light_candles' && (matchLit || anyCandleLit))
       ? 'candlelight'
       : step === 'lantern_igniting' ||
           step === 'lantern_released' ||
@@ -371,11 +410,19 @@ export function TwilightCeremonyStage({
         : 'moonlight';
 
   const warmGlowActive =
-    (step === 'light_candles' && matchLit) ||
+    (step === 'light_candles' && (matchLit || anyCandleLit)) ||
     step === 'blow_candles' ||
     (step === 'lantern_unlit' && matchLit) ||
     step === 'lantern_igniting' ||
     step === 'lantern_released';
+
+  const remainingCandles = Math.max(0, CAKE_CANDLE_COUNT - litCandleCount);
+  const candleLitPrompt =
+    remainingCandles === CAKE_CANDLE_COUNT
+      ? 'The match is lit! Touch the flame to each candle wick ↑'
+      : remainingCandles === 1
+        ? 'Almost there — light the final candle wick ↑'
+        : `${remainingCandles} candles left — guide the flame across the wicks ↑`;
 
   return (
     <div
@@ -413,7 +460,7 @@ export function TwilightCeremonyStage({
         className="pointer-events-none fixed inset-0 z-[6]"
         animate={{
           opacity:
-            (step === 'light_candles' && !matchLit) ||
+            (step === 'light_candles' && !matchLit && !anyCandleLit) ||
             step === 'candles_smoke' ||
             step === 'cake_exiting' ||
             step === 'wish_interlude' ||
@@ -423,7 +470,9 @@ export function TwilightCeremonyStage({
                 ? 0.9
                 : step === 'lantern_released'
                   ? 0.55
-                  : Math.max(0.32, 0.85 - blowProgress * 0.5),
+                  : step === 'light_candles'
+                    ? 0.34 + (litCandleCount / CAKE_CANDLE_COUNT) * 0.45
+                    : Math.max(0.32, 0.85 - blowProgress * 0.5),
         }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
         style={{
@@ -489,21 +538,19 @@ export function TwilightCeremonyStage({
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               className="flex flex-col items-center"
             >
-              <span className="text-[11px] font-medium tracking-[0.3em] text-brass-300/85 uppercase">
-                {step === 'light_candles'
-                  ? 'Twilight Terrace Ceremony · Step I'
-                  : step === 'blow_candles' ||
-                      step === 'candles_smoke' ||
-                      step === 'cake_exiting'
-                    ? 'Twilight Terrace Ceremony · Step II'
-                    : 'Twilight Terrace Ceremony · Final Step'}
-              </span>
+              <p className="terrace-ceremony-heading">Twilight Terrace Ceremony</p>
 
-              <h1 className="mt-2.5 max-w-2xl font-serif text-3xl font-semibold leading-snug tracking-wide text-brass-200 drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)] sm:text-4xl">
+              <h1 className="terrace-ceremony-prompt">
                 {step === 'light_candles' &&
-                  (matchLit
-                    ? 'Bring the glowing flame to the candle wicks…'
-                    : 'Strike a match to light your birthday candles')}
+                  (remainingCandles === 0
+                    ? 'Every candle is aglow…'
+                    : matchLit
+                      ? remainingCandles === CAKE_CANDLE_COUNT
+                        ? 'Bring the glowing flame to each candle wick…'
+                        : remainingCandles === 1
+                          ? 'One last candle left to light…'
+                          : `${remainingCandles} candles left to light…`
+                      : 'Strike a match to light the candles')}
                 {step === 'blow_candles' && 'Make your wish and blow!'}
                 {(step === 'candles_smoke' || step === 'cake_exiting') &&
                   'Your secret wish rises on the quiet smoke...'}
@@ -515,8 +562,8 @@ export function TwilightCeremonyStage({
               </h1>
 
               {step === 'blow_candles' && (
-                <p className="mt-2 max-w-md font-serif text-base italic text-[#ece4d4]/90 sm:text-lg">
-                  Close your eyes, make your birthday wish, and blow out all five flames.
+                <p className="terrace-ceremony-subtitle">
+                  Close your eyes, make your birthday wish, and blow out all three flames.
                 </p>
               )}
             </motion.div>
@@ -611,11 +658,11 @@ export function TwilightCeremonyStage({
                   >
                     <BirthdayCakeSvg
                       blowProgress={blowProgress}
-                      lit={candlesLit}
+                      litCandles={litCandles}
                       extinguished={candlesExtinguished}
                       activeBlowing={activeBlowing}
                       highlightWicks={step === 'light_candles' && matchLit}
-                      wickZoneRef={wickZoneRef}
+                      wickRefs={candleWickRefs}
                     />
                   </motion.div>
                 ) : (
@@ -663,16 +710,16 @@ export function TwilightCeremonyStage({
 
         {/* Sequential Ceremony Controls Tray (no mode="wait" so infinite child animations can never block transitions) */}
         <div className="relative z-30 mt-4 w-full max-w-md">
-          {/* SUB-STEP A: Shared MatchboxIgniter for Birthday Candle Wicks */}
+          {/* SUB-STEP A: Shared MatchboxIgniter for Individual Birthday Candle Wicks */}
           {step === 'light_candles' && (
             <MatchboxIgniter
               key="matchbox-candles"
-              targetRef={wickZoneRef}
+              targetRefs={candleWickRefs}
               dragBoundsRef={stageBoundsRef}
               onMatchLitChange={setMatchLit}
-              onIgnite={handleCandlesIgnited}
-              unlitPrompt="Swipe the match swiftly along the glowing side strip to strike it"
-              litPrompt="The match is lit! Drag the flame up to touch the candle wicks ↑"
+              onIgniteTarget={handleIgniteCandle}
+              unlitPrompt="Swipe the match across the full friction strip to strike it"
+              litPrompt={candleLitPrompt}
             />
           )}
 
@@ -817,11 +864,11 @@ export function TwilightCeremonyStage({
             {step === 'lantern_unlit' && (
               <MatchboxIgniter
                 key="matchbox-lantern"
-                targetRef={fuelCellRef}
+                targetRefs={lanternTargetRefs}
                 dragBoundsRef={stageBoundsRef}
                 onMatchLitChange={setMatchLit}
-                onIgnite={handleIgniteLantern}
-                unlitPrompt="Strike a fresh match along the side strip to light your sky lantern"
+                onIgniteTarget={() => handleIgniteLantern()}
+                unlitPrompt="Swipe a fresh match across the full side strip to light your sky lantern"
                 litPrompt="Touch the glowing flame to the lantern's bottom fuel cell ↑"
               />
             )}

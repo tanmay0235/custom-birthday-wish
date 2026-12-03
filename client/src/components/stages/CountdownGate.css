@@ -1,7 +1,8 @@
 .countdown-gate-page {
+  position: relative;
   min-height: 100dvh;
   width: 100%;
-  background-color: #fafafc;
+  background: #fafafc;
   color: #0f172a;
   display: flex;
   flex-direction: column;
@@ -9,23 +10,130 @@
   justify-content: center;
   padding: 1.5rem 1.25rem;
   box-sizing: border-box;
+  overflow: hidden;
+  isolation: isolate;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  transition:
+    background 1.2s ease,
+    color 1.2s ease;
 }
 
+.countdown-gate-page--unlocked {
+  background: #0b0f29;
+  color: #f8fafc;
+}
+
+/* Full-bleed twilight sky layer cross-fades cleanly over 1.2s */
+.countdown-gate-twilight-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(155deg, #0b0f29 0%, #1b1440 52%, #2b193d 100%);
+  transition: opacity 1.2s ease;
+  overflow: hidden;
+}
+
+.countdown-gate-twilight-backdrop--visible {
+  opacity: 1;
+}
+
+/* Soft celebratory golden-indigo ambient sky glow */
+.countdown-gate-aurora-glow {
+  position: absolute;
+  inset: -15%;
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      rgba(251, 191, 36, 0.16) 0%,
+      rgba(245, 158, 11, 0.06) 28%,
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 18% 22%,
+      rgba(129, 140, 248, 0.16) 0%,
+      transparent 48%
+    ),
+    radial-gradient(
+      circle at 82% 76%,
+      rgba(244, 114, 182, 0.12) 0%,
+      transparent 50%
+    );
+}
+
+/* Twinkling starlight particles */
+.countdown-gate-stars,
+.countdown-gate-sparkles,
+.countdown-gate-bokeh-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.countdown-gate-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: #f8fafc;
+  box-shadow: 0 0 8px rgba(248, 250, 252, 0.7);
+  opacity: 0.25;
+  animation: countdownStarTwinkle 3.8s ease-in-out infinite;
+}
+
+.countdown-gate-star--gold {
+  background: #fde68a;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+}
+
+/* Four-point golden shimmer accents */
+.countdown-gate-sparkle-svg {
+  position: absolute;
+  color: #fcd34d;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8));
+  opacity: 0.2;
+  animation: countdownSparkleGlint 4.4s ease-in-out infinite;
+}
+
+/* Gently rising golden bokeh orbs */
+.countdown-gate-bokeh {
+  position: absolute;
+  bottom: -80px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 35% 35%,
+    rgba(254, 243, 199, 0.9) 0%,
+    rgba(251, 191, 36, 0.45) 42%,
+    rgba(245, 158, 11, 0.06) 72%,
+    transparent 100%
+  );
+  filter: blur(2px);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: countdownBokehRise 13s linear infinite;
+}
+
+/* Shared card container */
 .countdown-gate-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 460px;
-  background: #ffffff;
   border-radius: 24px;
-  border: 1px solid rgba(15, 23, 42, 0.05);
-  box-shadow:
-    0 20px 50px rgba(15, 23, 42, 0.08),
-    0 4px 12px rgba(15, 23, 42, 0.04);
   padding: 2.25rem 1.5rem 2rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
+  box-sizing: border-box;
+}
+
+/* State 1: The Quiet Vault */
+.countdown-gate-card--vault {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  box-shadow:
+    0 20px 50px rgba(15, 23, 42, 0.08),
+    0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .countdown-gate-badge {
@@ -48,12 +156,6 @@
   height: 6px;
   border-radius: 9999px;
   background-color: #94a3b8;
-  transition: background-color 0.35s ease, box-shadow 0.35s ease;
-}
-
-.countdown-gate-badge-dot--unlocked {
-  background-color: #f59e0b;
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.65);
 }
 
 .countdown-gate-target {
@@ -103,6 +205,163 @@
   text-transform: uppercase;
 }
 
+/* State 2: The Midnight Awakening */
+.countdown-gate-card--awakening {
+  max-width: 500px;
+  padding: 2.5rem 1.65rem 2.35rem;
+  border-radius: 28px;
+  background: linear-gradient(
+    165deg,
+    rgba(22, 20, 56, 0.78) 0%,
+    rgba(15, 16, 42, 0.86) 60%,
+    rgba(34, 21, 56, 0.82) 100%
+  );
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 24px 64px rgba(5, 6, 20, 0.65),
+    0 0 42px rgba(251, 191, 36, 0.2),
+    0 0 90px rgba(245, 158, 11, 0.12),
+    inset 0 1px 0 rgba(254, 243, 199, 0.28);
+  overflow: hidden;
+}
+
+.countdown-gate-awakening-halo {
+  position: absolute;
+  top: -85px;
+  left: 50%;
+  width: 280px;
+  height: 170px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(251, 191, 36, 0.28) 0%,
+    rgba(245, 158, 11, 0.08) 55%,
+    transparent 75%
+  );
+  pointer-events: none;
+}
+
+.countdown-gate-awakening-rim-shimmer {
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(253, 224, 71, 0.85) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.countdown-gate-awakening-headline {
+  position: relative;
+  margin: 0.25rem 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.countdown-gate-awakening-line {
+  display: block;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.75rem, 5.5vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fffef7 0%, #fef08a 52%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(251, 191, 36, 0.28));
+}
+
+.countdown-gate-awakening-subline {
+  position: relative;
+  margin: 1.35rem 0 0;
+  max-width: 32ch;
+  font-size: clamp(1.15rem, 3.8vw, 1.35rem);
+  line-height: 1.48;
+  font-weight: 600;
+  color: #f8f3ea;
+  text-shadow: 0 2px 14px rgba(11, 15, 41, 0.6);
+}
+
+/* Minimalist 3-Stage Journey Map */
+.countdown-gate-journey {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin: 1.55rem auto 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.countdown-gate-journey-segment {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 0;
+}
+
+.countdown-gate-journey-segment:last-child {
+  flex: 0 0 auto;
+}
+
+.countdown-gate-journey-node-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.countdown-gate-journey-node {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 18, 44, 0.72);
+  border: 1px solid rgba(212, 175, 106, 0.44);
+  color: #e2c282;
+  box-shadow:
+    0 4px 14px rgba(5, 6, 20, 0.45),
+    0 0 12px rgba(212, 175, 106, 0.14),
+    inset 0 1px 0 rgba(255, 238, 198, 0.16);
+}
+
+.countdown-gate-journey-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.countdown-gate-journey-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d4af6a;
+  white-space: nowrap;
+}
+
+.countdown-gate-journey-connector {
+  flex: 1 1 auto;
+  height: 0;
+  margin: 19px 0.45rem 0;
+  border-top: 1px dashed rgba(212, 175, 106, 0.48);
+  filter: drop-shadow(0 0 4px rgba(212, 175, 106, 0.35));
+  transform-origin: left center;
+}
+
+/* Action & Button Styles */
 .countdown-gate-action-wrap {
   width: 100%;
   display: flex;
@@ -110,7 +369,12 @@
   align-items: center;
 }
 
+.countdown-gate-action-wrap--awakening {
+  margin-top: 1.75rem;
+}
+
 .countdown-gate-btn {
+  position: relative;
   width: 100%;
   min-height: 54px;
   padding: 0.9rem 1.35rem;
@@ -134,7 +398,7 @@
 }
 
 .countdown-gate-btn:focus-visible {
-  outline: 2px solid #f59e0b;
+  outline: 2px solid #fbbf24;
   outline-offset: 3px;
 }
 
@@ -151,23 +415,66 @@
 }
 
 .countdown-gate-btn--unlocked {
-  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 52%, #d97706 100%);
-  border-color: rgba(217, 119, 6, 0.45);
-  color: #1f1302;
+  min-height: 56px;
+  overflow: hidden;
+  border-radius: 16px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  background: linear-gradient(135deg, #c6923a 0%, #9b6b21 100%);
+  border: 1px solid rgba(255, 226, 168, 0.35);
+  color: #fff9ee;
+  text-shadow: 0 1px 3px rgba(34, 19, 3, 0.42);
   box-shadow:
-    0 14px 30px -8px rgba(245, 158, 11, 0.55),
-    0 4px 10px rgba(217, 119, 6, 0.22);
+    0 8px 24px rgba(198, 146, 58, 0.25),
+    inset 0 1px 0 rgba(255, 236, 196, 0.32);
+  animation: countdownCtaPulse 3.2s ease-in-out infinite;
 }
 
 .countdown-gate-btn--unlocked:hover:not(:disabled) {
-  background: linear-gradient(135deg, #fcd34d 0%, #f59e0b 55%, #b45309 100%);
+  background: linear-gradient(135deg, #d19d44 0%, #a87526 100%);
+  border-color: rgba(255, 232, 184, 0.48);
   box-shadow:
-    0 18px 36px -8px rgba(245, 158, 11, 0.65),
-    0 4px 12px rgba(217, 119, 6, 0.26);
+    0 10px 28px rgba(198, 146, 58, 0.34),
+    inset 0 1px 0 rgba(255, 240, 206, 0.42);
+}
+
+.countdown-gate-btn--starting {
+  animation: none;
+}
+
+.countdown-gate-btn-label {
+  position: relative;
+  z-index: 1;
+}
+
+/* Soft burnished light-sweep shimmer across the antique-gold CTA */
+.countdown-gate-btn-shimmer {
+  position: absolute;
+  top: 0;
+  left: -75%;
+  width: 52%;
+  height: 100%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 244, 214, 0.08) 32%,
+    rgba(255, 244, 214, 0.26) 50%,
+    rgba(255, 244, 214, 0.08) 68%,
+    transparent 100%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  animation: countdownLightSweep 4.2s ease-in-out infinite;
+}
+
+.countdown-gate-btn--starting .countdown-gate-btn-shimmer {
+  animation: none;
+  opacity: 0;
 }
 
 .countdown-gate-btn:disabled {
-  opacity: 0.72;
+  opacity: 0.78;
   cursor: not-allowed;
 }
 
@@ -203,17 +510,92 @@
   color: #b91c1c;
 }
 
-.countdown-gate-unlocked-note {
-  margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.45;
-  color: #92400e;
-  font-weight: 500;
+.countdown-gate-error--dark {
+  color: #fda4af;
+}
+
+/* Keyframes */
+@keyframes countdownStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.98;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes countdownSparkleGlint {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.72) rotate(0deg);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.15) rotate(18deg);
+  }
+}
+
+@keyframes countdownBokehRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: var(--bokeh-opacity, 0.35);
+  }
+  80% {
+    opacity: var(--bokeh-opacity, 0.35);
+  }
+  100% {
+    transform: translate3d(var(--bokeh-drift, 18px), -118vh, 0) scale(1.12);
+    opacity: 0;
+  }
+}
+
+@keyframes countdownCtaPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 8px 24px rgba(198, 146, 58, 0.24),
+      inset 0 1px 0 rgba(255, 236, 196, 0.3);
+  }
+  50% {
+    box-shadow:
+      0 10px 28px rgba(198, 146, 58, 0.34),
+      inset 0 1px 0 rgba(255, 238, 204, 0.4);
+  }
+}
+
+@keyframes countdownLightSweep {
+  0%,
+  55% {
+    left: -75%;
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  92% {
+    left: 135%;
+    opacity: 1;
+  }
+  100% {
+    left: 135%;
+    opacity: 0;
+  }
 }
 
 @media (min-width: 480px) {
   .countdown-gate-card {
     padding: 2.75rem 2.25rem 2.25rem;
+  }
+
+  .countdown-gate-card--awakening {
+    padding: 3rem 2.6rem 2.75rem;
   }
 
   .countdown-gate-target {
@@ -230,5 +612,24 @@
 
   .countdown-gate-digits {
     font-size: 2.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-gate-page,
+  .countdown-gate-twilight-backdrop {
+    transition-duration: 0.01ms;
+  }
+
+  .countdown-gate-star,
+  .countdown-gate-sparkle-svg,
+  .countdown-gate-bokeh,
+  .countdown-gate-btn--unlocked,
+  .countdown-gate-btn-shimmer {
+    animation: none;
+  }
+
+  .countdown-gate-bokeh {
+    opacity: 0;
   }
 }

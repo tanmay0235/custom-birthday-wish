@@ -1,12 +1,19 @@
-import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
+import {
+  AnimatePresence,
+  animate,
+  motion,
+  useMotionValue,
+  type PanInfo,
+} from 'framer-motion';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { playMatchScratchSound } from '../../utils/soundEffects';
+import './MatchboxIgniter.css';
 
 export interface MatchboxIgniterProps {
-  /** Element ref for either the candle wick or the sky lantern's bottom fuel cell */
-  readonly targetRef: RefObject<HTMLElement>;
-  /** Fired once when the lit match tip intersects targetRef */
-  readonly onIgnite: () => void;
+  /** Array of target refs (e.g., individual candle wicks or a single lantern fuel cell) */
+  readonly targetRefs: readonly RefObject<HTMLElement>[];
+  /** Fired once per target index when the lit match tip intersects that specific target */
+  readonly onIgniteTarget: (index: number) => void;
   /** Optional clamped viewport/container ref (falls back to safe viewport constraints) */
   readonly dragBoundsRef?: RefObject<HTMLElement>;
   /** Prompt shown before striking the match */
@@ -25,6 +32,20 @@ interface SparkSpec {
   readonly color: string;
 }
 
+interface ScrapeSparkBurst {
+  readonly key: number;
+  readonly topPct: number;
+}
+
+interface StrikeGestureState {
+  touchedStrip: boolean;
+  onStripNow: boolean;
+  minPos: number;
+  maxPos: number;
+  peakVelocity: number;
+  lastScrapeSparkMs: number;
+}
+
 const STRIKE_SPARKS: readonly SparkSpec[] = [
   { id: 1, dx: 26, dy: -34, size: 4.5, color: '#fff7d6' },
   { id: 2, dx: 42, dy: -16, size: 3.5, color: '#fbbf24' },
@@ -38,7 +59,18 @@ const STRIKE_SPARKS: readonly SparkSpec[] = [
   { id: 10, dx: 38, dy: 2, size: 3, color: '#fffbeb' },
 ];
 
-const MIN_STRIKE_VELOCITY_PX_PER_SEC = 90;
+const SCRAPE_SPARKS: readonly SparkSpec[] = [
+  { id: 1, dx: 18, dy: -14, size: 3, color: '#fef08a' },
+  { id: 2, dx: 24, dy: 6, size: 2.5, color: '#fb923c' },
+  { id: 3, dx: -14, dy: -10, size: 2.5, color: '#fde047' },
+  { id: 4, dx: 12, dy: 16, size: 3, color: '#fff7d6' },
+];
+
+/** User must traverse at least 80% of the friction strip's length in one continuous pass */
+const MIN_STRIP_SPAN_RATIO = 0.8;
+/** Minimum brisk strike velocity (px/sec) during the friction strip pass */
+const MIN_STRIKE_VELOCITY_PX_PER_SEC = 135;
+const INCOMPLETE_SWIPE_HINT = 'Swipe completely across the strip — try again.';
 
 function rectsOverlap(a: DOMRect, b: DOMRect, padPx: number): boolean {
   return (
@@ -49,27 +81,43 @@ function rectsOverlap(a: DOMRect, b: DOMRect, padPx: number): boolean {
   );
 }
 
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+function createEmptyGesture(): StrikeGestureState {
+  return {
+    touchedStrip: false,
+    onStripNow: false,
+    minPos: 1,
+    maxPos: 0,
+    peakVelocity: 0,
+    lastScrapeSparkMs: 0,
+  };
+}
+
 /**
  * Reusable interactive vintage Nepali matchbox & strike component.
- * Used across both Stage 3 (birthday candle wicks) and Stage 4 (sky lantern fuel cell):
- * 1. Swift drag-swipe across the highlighted side friction strip emits sparks,
- *    plays the scratch audio effect, and ignites the match tip.
- * 2. Dragging the burning match tip onto `targetRef` fires `onIgnite()` and
- *    smoothly fades out the matchbox.
- * 3. Drag boundaries are clamped inside the mobile viewport so the match never
- *    gets lost off-screen.
+ * Used across both Stage 3 (individual birthday candle wicks) and Stage 4 (sky lantern fuel cell):
+ * 1. Tracks the match tip's continuous drag span (`minPos` -> `maxPos`) along the friction strip.
+ *    Emits friction sparks while scraping and ignites ONLY after traversing >= 80% of the strip
+ *    at brisk strike velocity in one continuous pass.
+ * 2. Incomplete swipes smoothly spring the unlit matchstick back to its resting slot with a hint.
+ * 3. Once lit, one burning match can sequentially ignite every ref in `targetRefs` before fading out.
  */
 export function MatchboxIgniter({
-  targetRef,
-  onIgnite,
+  targetRefs,
+  onIgniteTarget,
   dragBoundsRef,
-  unlitPrompt = 'Swipe the match swiftly along the glowing side strip to strike it',
+  unlitPrompt = 'Swipe the match across the full friction strip to strike it',
   litPrompt = 'The match is lit! Drag the flame onto the target ↑',
   onMatchLitChange,
 }: MatchboxIgniterProps) {
   const [matchLit, setMatchLit] = useState<boolean>(false);
-  const [ignited, setIgnited] = useState<boolean>(false);
+  const [allIgnited, setAllIgnited] = useState<boolean>(false);
   const [sparkKey, setSparkKey] = useState<number>(0);
+  const [scrapeBurst, setScrapeBurst] = useState<ScrapeSparkBurst | null>(null);
+  const [scrapeSpanRatio, setScrapeSpanRatio] = useState<number>(0);
   const [gentleTip, setGentleTip] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [fallbackBounds, setFallbackBounds] = useState<{
@@ -79,11 +127,16 @@ export function MatchboxIgniter({
     bottom: number;
   }>({ left: -220, right: 120, top: -460, bottom: 48 });
 
+  const matchX = useMotionValue(0);
+  const matchY = useMotionValue(0);
+
   const stripRef = useRef<HTMLDivElement | null>(null);
   const matchTipRef = useRef<HTMLDivElement | null>(null);
   const matchAnchorRef = useRef<HTMLDivElement | null>(null);
   const matchLitRef = useRef<boolean>(false);
-  const ignitedRef = useRef<boolean>(false);
+  const allIgnitedRef = useRef<boolean>(false);
+  const ignitedIndicesRef = useRef<Set<number>>(new Set());
+  const gestureRef = useRef<StrikeGestureState>(createEmptyGesture());
 
   // Compute safe mobile viewport fallback bounds whenever no parent dragBoundsRef is supplied
   useEffect(() => {
@@ -113,11 +166,38 @@ export function MatchboxIgniter({
     };
   }, [dragBoundsRef]);
 
+  function handleDragStart(): void {
+    setIsDragging(true);
+    if (!matchLitRef.current) {
+      gestureRef.current = createEmptyGesture();
+      setScrapeSpanRatio(0);
+      setGentleTip(null);
+    }
+  }
+
+  function handleDragEnd(): void {
+    setIsDragging(false);
+
+    // If the user released before completing a full brisk strike, spring the match smoothly home
+    if (!matchLitRef.current) {
+      const attemptedStrip = gestureRef.current.touchedStrip;
+      gestureRef.current = createEmptyGesture();
+      setScrapeSpanRatio(0);
+
+      void animate(matchX, 0, { type: 'spring', stiffness: 320, damping: 26 });
+      void animate(matchY, 0, { type: 'spring', stiffness: 320, damping: 26 });
+
+      if (attemptedStrip) {
+        setGentleTip(INCOMPLETE_SWIPE_HINT);
+      }
+    }
+  }
+
   function handleMatchDrag(
     _event: MouseEvent | TouchEvent | PointerEvent,
     info: PanInfo,
   ): void {
-    if (ignitedRef.current) {
+    if (allIgnitedRef.current) {
       return;
     }
 
@@ -127,61 +207,115 @@ export function MatchboxIgniter({
     }
     const tipRect = tipEl.getBoundingClientRect();
 
-    // Step 1: Unlit match — requires swift swipe across the side friction strip
+    // Step 1: Unlit match — track continuous span along the friction strip (>= 80% + brisk velocity)
     if (!matchLitRef.current) {
       const stripEl = stripRef.current;
       if (!stripEl) {
         return;
       }
       const stripRect = stripEl.getBoundingClientRect();
-      if (rectsOverlap(tipRect, stripRect, 14)) {
+      const gesture = gestureRef.current;
+
+      if (rectsOverlap(tipRect, stripRect, 18)) {
+        const isVertical = stripRect.height >= stripRect.width;
+        const tipCenter = isVertical
+          ? tipRect.top + tipRect.height * 0.5
+          : tipRect.left + tipRect.width * 0.5;
+        const stripStart = isVertical ? stripRect.top : stripRect.left;
+        const stripLength = Math.max(1, isVertical ? stripRect.height : stripRect.width);
+        const normalizedPos = clamp01((tipCenter - stripStart) / stripLength);
+
+        gesture.touchedStrip = true;
+        gesture.onStripNow = true;
+        gesture.minPos = Math.min(gesture.minPos, normalizedPos);
+        gesture.maxPos = Math.max(gesture.maxPos, normalizedPos);
+
         const speed = Math.hypot(info.velocity.x, info.velocity.y);
-        if (speed >= MIN_STRIKE_VELOCITY_PX_PER_SEC) {
+        gesture.peakVelocity = Math.max(gesture.peakVelocity, speed);
+
+        const span = Math.max(0, gesture.maxPos - gesture.minPos);
+        setScrapeSpanRatio(span);
+
+        // Emit subtle friction sparks while actively scraping along the strip
+        const nowMs = performance.now();
+        if (speed >= 60 && span >= 0.12 && nowMs - gesture.lastScrapeSparkMs >= 115) {
+          gesture.lastScrapeSparkMs = nowMs;
+          setScrapeBurst({
+            key: Math.round(nowMs),
+            topPct: normalizedPos * 100,
+          });
+        }
+
+        if (
+          span >= MIN_STRIP_SPAN_RATIO &&
+          gesture.peakVelocity >= MIN_STRIKE_VELOCITY_PX_PER_SEC
+        ) {
           matchLitRef.current = true;
           setMatchLit(true);
+          setScrapeSpanRatio(1);
           setSparkKey((prev) => prev + 1);
           setGentleTip(null);
           playMatchScratchSound();
           onMatchLitChange?.(true);
-        } else if (!gentleTip) {
-          setGentleTip('Swipe a little faster across the friction strip!');
         }
+      } else if (gesture.onStripNow) {
+        // Left the strip midway without completing a full continuous pass — reset span for next pass
+        gesture.onStripNow = false;
+        gesture.minPos = 1;
+        gesture.maxPos = 0;
+        gesture.peakVelocity = 0;
+        setScrapeSpanRatio(0);
       }
       return;
     }
 
-    // Step 2: Lit match — intersect targetRef (candle wick or lantern fuel cell)
-    const targetEl = targetRef.current;
-    if (!targetEl) {
+    // Step 2: Lit match — sequentially intersect individual targets in targetRefs
+    const targetCount = targetRefs.length;
+    if (targetCount === 0) {
       return;
     }
-    const targetRect = targetEl.getBoundingClientRect();
-    if (rectsOverlap(tipRect, targetRect, 24)) {
-      ignitedRef.current = true;
-      setIgnited(true);
+
+    // Use tighter hitbox padding for multi-candle precision, slightly generous for single lantern target
+    const padPx = targetCount > 1 ? 13 : 22;
+
+    for (let index = 0; index < targetCount; index += 1) {
+      if (ignitedIndicesRef.current.has(index)) {
+        continue;
+      }
+      const targetEl = targetRefs[index]?.current;
+      if (!targetEl) {
+        continue;
+      }
+      const targetRect = targetEl.getBoundingClientRect();
+      if (rectsOverlap(tipRect, targetRect, padPx)) {
+        ignitedIndicesRef.current.add(index);
+        onIgniteTarget(index);
+      }
+    }
+
+    if (ignitedIndicesRef.current.size >= targetCount) {
+      allIgnitedRef.current = true;
+      setAllIgnited(true);
       onMatchLitChange?.(false);
-      onIgnite();
     }
   }
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 18 }}
-      animate={ignited ? { opacity: 0, y: 14, scale: 0.94 } : { opacity: 1, y: 0, scale: 1 }}
+      animate={allIgnited ? { opacity: 0, y: 14, scale: 0.94 } : { opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 20, scale: 0.94 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="relative flex w-full flex-col items-center rounded-2xl border border-brass-400/25 bg-twilight-950/75 px-4 pb-4 pt-3.5 backdrop-blur-xl"
+      className="matchbox-igniter-tray"
     >
       {/* Dynamic Tactile Instruction */}
-      <p className="mb-3 text-center font-serif text-base italic tracking-wide text-brass-200/95 sm:text-lg">
-        {matchLit ? litPrompt : unlitPrompt}
-      </p>
+      <p className="matchbox-igniter-prompt">{matchLit ? litPrompt : unlitPrompt}</p>
 
       {/* Matchbox + Draggable Matchstick Interactive Tray */}
       <div className="relative flex w-full items-center justify-center gap-5 py-2 sm:gap-8">
         {/* Vintage Nepali Dhaka-Patterned Matchbox */}
         <div className="relative flex items-stretch select-none">
-          <div className="relative flex h-[112px] w-[158px] flex-col items-center justify-between overflow-hidden rounded-l-xl border border-amber-300/45 bg-gradient-to-br from-[#7c1d26] via-[#5e141c] to-[#3a0b12] p-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.62)] sm:h-[120px] sm:w-[172px]">
+          <div className="relative flex h-[116px] w-[158px] flex-col items-center justify-between overflow-hidden rounded-l-xl border border-amber-300/45 bg-gradient-to-br from-[#7c1d26] via-[#5e141c] to-[#3a0b12] p-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.62)] sm:h-[124px] sm:w-[172px]">
             {/* Top traditional Nepali Dhaka geometric diamond border */}
             <svg
               viewBox="0 0 160 12"
@@ -255,6 +389,17 @@ export function MatchboxIgniter({
               backgroundPosition: '0 0, 2.5px 2.5px',
             }}
           >
+            {/* Subtle live friction-progress glow rising along strip during drag */}
+            {!matchLit && scrapeSpanRatio > 0.04 && (
+              <div
+                aria-hidden="true"
+                className="matchbox-strip-progress"
+                style={{
+                  height: `${Math.min(100, Math.round((scrapeSpanRatio / MIN_STRIP_SPAN_RATIO) * 100))}%`,
+                }}
+              />
+            )}
+
             {!matchLit && (
               <motion.div
                 aria-hidden="true"
@@ -268,7 +413,33 @@ export function MatchboxIgniter({
               Strike Strip
             </span>
 
-            {/* Sparking particles bursting off the friction strip on strike */}
+            {/* Subtle friction sparks emitted while scraping along the strip */}
+            {scrapeBurst && !matchLit && (
+              <div
+                key={scrapeBurst.key}
+                aria-hidden="true"
+                className="matchbox-scrape-spark-origin"
+                style={{ top: `${scrapeBurst.topPct}%` }}
+              >
+                {SCRAPE_SPARKS.map((spark) => (
+                  <motion.span
+                    key={spark.id}
+                    className="absolute rounded-full"
+                    style={{
+                      width: `${spark.size}px`,
+                      height: `${spark.size}px`,
+                      backgroundColor: spark.color,
+                      boxShadow: `0 0 8px ${spark.color}`,
+                    }}
+                    initial={{ x: 0, y: 0, scale: 1, opacity: 0.95 }}
+                    animate={{ x: spark.dx, y: spark.dy, scale: 0, opacity: 0 }}
+                    transition={{ duration: 0.3, ease: 'easeOut' }}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Full celebratory spark burst upon successful ignition */}
             {sparkKey > 0 && (
               <div
                 key={sparkKey}
@@ -303,24 +474,24 @@ export function MatchboxIgniter({
         {/* Draggable Wooden Matchstick (clamped within mobile viewport / stage bounds) */}
         <div
           ref={matchAnchorRef}
-          className="relative flex h-[112px] w-16 items-center justify-center sm:h-[120px] sm:w-20"
+          className="relative flex h-[116px] w-16 items-center justify-center sm:h-[124px] sm:w-20"
         >
           <motion.div
-            drag={!ignited}
+            drag={!allIgnited}
             dragConstraints={dragBoundsRef ?? fallbackBounds}
             dragElastic={0.08}
             dragMomentum={false}
-            onDragStart={() => setIsDragging(true)}
-            onDragEnd={() => setIsDragging(false)}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
             onDrag={handleMatchDrag}
             whileDrag={{ scale: 1.08, rotate: -14 }}
             className="relative z-50 flex cursor-grab flex-col items-center p-2 touch-none active:cursor-grabbing"
-            style={{ touchAction: 'none' }}
+            style={{ x: matchX, y: matchY, touchAction: 'none' }}
             aria-label={matchLit ? litPrompt : unlitPrompt}
           >
             {/* Match Tip Hitbox + Animated 2D Flame */}
             <div ref={matchTipRef} className="relative flex items-center justify-center">
-              {matchLit && !ignited && (
+              {matchLit && !allIgnited && (
                 <motion.div
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-9 flex items-end justify-center"
@@ -386,8 +557,8 @@ export function MatchboxIgniter({
         </div>
       </div>
 
-      {/* Micro-feedback for gentle swipes */}
-      <div className="min-h-[1.25rem]">
+      {/* Incomplete-swipe hint */}
+      <div className="matchbox-igniter-feedback" role="status" aria-live="polite">
         <AnimatePresence mode="wait">
           {gentleTip && !matchLit && (
             <motion.p
@@ -395,7 +566,7 @@ export function MatchboxIgniter({
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="text-center text-xs font-medium text-amber-200/90"
+              className="matchbox-igniter-hint"
             >
               {gentleTip}
             </motion.p>

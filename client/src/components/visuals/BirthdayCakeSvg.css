@@ -1,0 +1,45 @@
+.artisan-cake-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.artisan-cake-stage {
+  position: relative;
+  aspect-ratio: 400 / 360;
+  width: 100%;
+  max-width: 390px;
+}
+
+.artisan-cake-svg {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 24px 42px rgba(6, 7, 16, 0.72));
+}
+
+.artisan-cake-wick-hitbox {
+  pointer-events: none;
+  position: absolute;
+  z-index: 20;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+
+.artisan-cake-wick-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1px solid rgba(252, 211, 120, 0.78);
+  background: rgba(252, 211, 120, 0.18);
+  box-shadow: 0 0 12px rgba(246, 188, 76, 0.48);
+}
