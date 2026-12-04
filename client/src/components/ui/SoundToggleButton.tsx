@@ -13,6 +13,9 @@ export function SoundToggleButton() {
     const nextMuted = !muted;
     setMuted(nextMuted);
     setSoundMuted(nextMuted);
+    if (!nextMuted) {
+      ambientMusic.primeOnGesture();
+    }
     ambientMusic.setMuted(nextMuted);
   }
 

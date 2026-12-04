@@ -2,8 +2,8 @@
   position: relative;
   min-height: 100dvh;
   width: 100%;
-  background: #fafafc;
-  color: #0f172a;
+  background: #04050a;
+  color: #f8fafc;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -18,12 +18,397 @@
     color 1.2s ease;
 }
 
+.countdown-gate-page--locked {
+  background: radial-gradient(
+    circle at 50% 50%,
+    #0b0a1a 0%,
+    #05060e 48%,
+    #04050a 100%
+  );
+  user-select: none;
+}
+
 .countdown-gate-page--unlocked {
   background: #0b0f29;
   color: #f8fafc;
 }
 
-/* Full-bleed twilight sky layer cross-fades cleanly over 1.2s */
+/* Shared deep-space / twilight starfield */
+.countdown-gate-starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.countdown-gate-star {
+  position: absolute;
+  border-radius: 9999px;
+  opacity: 0.22;
+  animation: countdownStarTwinkle 3.8s ease-in-out infinite;
+}
+
+.countdown-gate-star--white {
+  background: #f8fafc;
+  box-shadow: 0 0 8px rgba(248, 250, 252, 0.72);
+}
+
+.countdown-gate-star--gold {
+  background: #fde68a;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+}
+
+.countdown-gate-star--violet {
+  background: #ddd6fe;
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.75);
+}
+
+/* ============================================================================
+   STATE 1: SPINNING GALAXY & BLACK HOLE SINGULARITY (LOCKED, ZERO BUTTONS)
+   ============================================================================ */
+
+.black-hole-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.black-hole-system {
+  position: relative;
+  width: clamp(316px, 90vw, 560px);
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Layer 1: Rotating spiral galaxy dust arms */
+.black-hole-galaxy-layer {
+  position: absolute;
+  inset: -16%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.92;
+  transition:
+    transform 1s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1s ease;
+  will-change: transform;
+}
+
+.black-hole-galaxy-svg {
+  width: 100%;
+  height: 100%;
+  filter: blur(0.6px);
+  animation: galaxySpiralRotate 46s linear infinite;
+}
+
+/* Layer 2A: Warped golden-amber & twilight-violet outer accretion disk */
+.black-hole-accretion-outer {
+  position: absolute;
+  width: 108%;
+  height: 108%;
+  border-radius: 50%;
+  transform: rotate(-16deg) scaleY(0.46);
+  filter: blur(8px);
+  opacity: 0.92;
+  transition:
+    transform 1s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.9s ease,
+    opacity 0.9s ease;
+  pointer-events: none;
+}
+
+.black-hole-accretion-outer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(251, 191, 36, 0.14) 0deg,
+    rgba(253, 224, 71, 0.82) 48deg,
+    rgba(217, 119, 6, 0.56) 96deg,
+    rgba(124, 58, 237, 0.62) 152deg,
+    rgba(59, 29, 118, 0.25) 200deg,
+    rgba(245, 158, 11, 0.78) 254deg,
+    rgba(254, 240, 138, 0.88) 304deg,
+    rgba(109, 40, 217, 0.45) 338deg,
+    rgba(251, 191, 36, 0.14) 360deg
+  );
+  -webkit-mask-image: radial-gradient(
+    circle,
+    transparent 34%,
+    #000 45%,
+    #000 66%,
+    transparent 76%
+  );
+  mask-image: radial-gradient(
+    circle,
+    transparent 34%,
+    #000 45%,
+    #000 66%,
+    transparent 76%
+  );
+  animation: accretionOrbitSpin 14s linear infinite;
+  will-change: transform;
+}
+
+/* Layer 2B: Hot inner vortex swirl (accelerates visibly during final 5 seconds without jump) */
+.black-hole-accretion-inner {
+  position: absolute;
+  width: 84%;
+  height: 84%;
+  border-radius: 50%;
+  transform: rotate(-16deg) scaleY(0.56);
+  filter: blur(4px);
+  opacity: 0.62;
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.8s ease,
+    filter 0.8s ease;
+  pointer-events: none;
+}
+
+.black-hole-accretion-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 120deg,
+    rgba(255, 251, 235, 0.12) 0deg,
+    rgba(254, 240, 138, 0.92) 55deg,
+    rgba(245, 158, 11, 0.55) 115deg,
+    rgba(139, 92, 246, 0.58) 185deg,
+    rgba(254, 249, 195, 0.96) 248deg,
+    rgba(217, 119, 6, 0.42) 310deg,
+    rgba(255, 251, 235, 0.12) 360deg
+  );
+  -webkit-mask-image: radial-gradient(
+    circle,
+    transparent 44%,
+    #000 54%,
+    #000 68%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    circle,
+    transparent 44%,
+    #000 54%,
+    #000 68%,
+    transparent 78%
+  );
+  animation: accretionInnerVortex 4.2s linear infinite;
+  will-change: transform;
+}
+
+/* Layer 3: Relativistic gravitational lensing halo wrapping over & under the singularity */
+.black-hole-lensing-halo {
+  position: absolute;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 52%,
+    rgba(251, 191, 36, 0.34) 60%,
+    rgba(139, 92, 246, 0.28) 70%,
+    transparent 82%
+  );
+  filter: blur(9px);
+  opacity: 0.85;
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.9s ease;
+  animation: lensingPulse 4.6s ease-in-out infinite;
+}
+
+/* Layer 4: Luminous photon ring surrounding the pure pitch-black singularity */
+.black-hole-photon-ring {
+  position: relative;
+  z-index: 4;
+  width: clamp(216px, 60vw, 296px);
+  height: clamp(216px, 60vw, 296px);
+  border-radius: 50%;
+  padding: 2.5px;
+  background: conic-gradient(
+    from 25deg,
+    #fffbeb 0deg,
+    #fbbf24 58deg,
+    #9333ea 130deg,
+    #fde68a 195deg,
+    #f59e0b 255deg,
+    #7c3aed 318deg,
+    #fffbeb 360deg
+  );
+  box-shadow:
+    0 0 18px rgba(254, 240, 138, 0.72),
+    0 0 46px rgba(245, 158, 11, 0.44),
+    0 0 88px rgba(124, 58, 237, 0.36);
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.9s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.black-hole-singularity {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #000000;
+  box-shadow:
+    inset 0 0 26px rgba(0, 0, 0, 0.98),
+    inset 0 0 8px rgba(251, 191, 36, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.85rem;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Standard 4-column timer suspended cleanly inside the pitch-black singularity */
+.black-hole-clock-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  align-items: center;
+  text-align: center;
+}
+
+.black-hole-clock-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.black-hole-clock-unit:not(:last-child)::after {
+  content: ':';
+  position: absolute;
+  right: -0.18rem;
+  top: 0.02rem;
+  font-size: clamp(0.95rem, 3.2vw, 1.35rem);
+  font-weight: 500;
+  color: rgba(251, 191, 36, 0.45);
+}
+
+.black-hole-clock-digits {
+  font-size: clamp(1.18rem, 4.4vw, 1.78rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 0%, #fef3c7 62%, #f5b942 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.34));
+}
+
+.black-hole-clock-label {
+  margin-top: 0.35rem;
+  font-size: clamp(0.54rem, 1.8vw, 0.65rem);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(212, 175, 106, 0.72);
+}
+
+/* Dramatic final 5-second single-digit numeral inside the black hole */
+.black-hole-final-digit {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(5rem, 19vw, 7.6rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 52%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 24px rgba(253, 224, 71, 0.72));
+}
+
+/* Final 5-Second Gravitational Acceleration & Inward Glow Tightening */
+.black-hole-system--final-five .black-hole-galaxy-layer {
+  transform: scale(0.86);
+  filter: brightness(1.22);
+}
+
+.black-hole-system--final-five .black-hole-accretion-outer {
+  transform: rotate(-16deg) scale(0.86) scaleY(0.48);
+  filter: blur(5px) brightness(1.28);
+  opacity: 1;
+}
+
+.black-hole-system--final-five .black-hole-accretion-inner {
+  transform: rotate(-16deg) scale(0.9) scaleY(0.58);
+  opacity: 1;
+  filter: blur(3px) brightness(1.38);
+}
+
+.black-hole-system--final-five .black-hole-lensing-halo {
+  transform: scale(0.9);
+  opacity: 1;
+}
+
+.black-hole-system--final-five .black-hole-photon-ring {
+  transform: scale(1.03);
+  box-shadow:
+    0 0 26px rgba(255, 251, 235, 0.94),
+    0 0 64px rgba(251, 191, 36, 0.76),
+    0 0 118px rgba(167, 139, 250, 0.56);
+}
+
+/* Golden-white singularity expansion flash at 00:00:00 */
+.countdown-singularity-flash-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 253, 240, 0.92) 0%,
+    rgba(254, 240, 138, 0.65) 45%,
+    rgba(245, 158, 11, 0.25) 80%,
+    transparent 100%
+  );
+  overflow: hidden;
+}
+
+.countdown-singularity-flash-orb {
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #fffbeb 28%,
+    #fde047 56%,
+    rgba(245, 158, 11, 0.42) 78%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+
+/* ============================================================================
+   STATE 2: THE MIDNIGHT AWAKENING (UNLOCKED CELEBRATION SCREEN)
+   ============================================================================ */
+
 .countdown-gate-twilight-backdrop {
   position: fixed;
   inset: 0;
@@ -39,7 +424,6 @@
   opacity: 1;
 }
 
-/* Soft celebratory golden-indigo ambient sky glow */
 .countdown-gate-aurora-glow {
   position: absolute;
   inset: -15%;
@@ -62,8 +446,6 @@
     );
 }
 
-/* Twinkling starlight particles */
-.countdown-gate-stars,
 .countdown-gate-sparkles,
 .countdown-gate-bokeh-field {
   position: absolute;
@@ -71,21 +453,6 @@
   pointer-events: none;
 }
 
-.countdown-gate-star {
-  position: absolute;
-  border-radius: 9999px;
-  background: #f8fafc;
-  box-shadow: 0 0 8px rgba(248, 250, 252, 0.7);
-  opacity: 0.25;
-  animation: countdownStarTwinkle 3.8s ease-in-out infinite;
-}
-
-.countdown-gate-star--gold {
-  background: #fde68a;
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
-}
-
-/* Four-point golden shimmer accents */
 .countdown-gate-sparkle-svg {
   position: absolute;
   color: #fcd34d;
@@ -94,7 +461,6 @@
   animation: countdownSparkleGlint 4.4s ease-in-out infinite;
 }
 
-/* Gently rising golden bokeh orbs */
 .countdown-gate-bokeh {
   position: absolute;
   bottom: -80px;
@@ -112,14 +478,13 @@
   animation: countdownBokehRise 13s linear infinite;
 }
 
-/* Shared card container */
 .countdown-gate-card {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   width: 100%;
-  max-width: 460px;
-  border-radius: 24px;
-  padding: 2.25rem 1.5rem 2rem;
+  max-width: 500px;
+  border-radius: 28px;
+  padding: 2.5rem 1.65rem 2.35rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,89 +492,7 @@
   box-sizing: border-box;
 }
 
-/* State 1: The Quiet Vault */
-.countdown-gate-card--vault {
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.05);
-  box-shadow:
-    0 20px 50px rgba(15, 23, 42, 0.08),
-    0 4px 12px rgba(15, 23, 42, 0.04);
-}
-
-.countdown-gate-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.85rem;
-  border-radius: 9999px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.countdown-gate-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background-color: #94a3b8;
-}
-
-.countdown-gate-target {
-  margin: 1rem 0 0;
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 0.01em;
-  color: #1e293b;
-}
-
-.countdown-gate-grid {
-  width: 100%;
-  margin: 1.75rem 0 1.85rem;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.625rem;
-}
-
-.countdown-gate-unit {
-  background-color: #fafafc;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  border-radius: 16px;
-  padding: 0.95rem 0.35rem 0.8rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.countdown-gate-digits {
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: #0f172a;
-  font-variant-numeric: tabular-nums;
-}
-
-.countdown-gate-label {
-  margin-top: 0.45rem;
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: #64748b;
-  text-transform: uppercase;
-}
-
-/* State 2: The Midnight Awakening */
 .countdown-gate-card--awakening {
-  max-width: 500px;
-  padding: 2.5rem 1.65rem 2.35rem;
-  border-radius: 28px;
   background: linear-gradient(
     165deg,
     rgba(22, 20, 56, 0.78) 0%,
@@ -361,7 +644,7 @@
   transform-origin: left center;
 }
 
-/* Action & Button Styles */
+/* Action & Burnished Antique-Gold Button */
 .countdown-gate-action-wrap {
   width: 100%;
   display: flex;
@@ -376,12 +659,12 @@
 .countdown-gate-btn {
   position: relative;
   width: 100%;
-  min-height: 54px;
+  min-height: 56px;
   padding: 0.9rem 1.35rem;
   border-radius: 16px;
-  font-size: 0.96rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.015em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -402,25 +685,8 @@
   outline-offset: 3px;
 }
 
-.countdown-gate-btn--locked {
-  background-color: #f1f5f9;
-  border-color: #e2e8f0;
-  color: #475569;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-}
-
-.countdown-gate-btn--locked:hover {
-  background-color: #e2e8f0;
-  color: #334155;
-}
-
 .countdown-gate-btn--unlocked {
-  min-height: 56px;
   overflow: hidden;
-  border-radius: 16px;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.015em;
   background: linear-gradient(135deg, #c6923a 0%, #9b6b21 100%);
   border: 1px solid rgba(255, 226, 168, 0.35);
   color: #fff9ee;
@@ -448,7 +714,6 @@
   z-index: 1;
 }
 
-/* Soft burnished light-sweep shimmer across the antique-gold CTA */
 .countdown-gate-btn-shimmer {
   position: absolute;
   top: 0;
@@ -478,28 +743,13 @@
   cursor: not-allowed;
 }
 
-.countdown-gate-lock-icon {
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
-  color: #64748b;
-}
-
 .countdown-gate-feedback {
   width: 100%;
-  min-height: 2.75rem;
-  margin-top: 0.9rem;
+  min-height: 2.25rem;
+  margin-top: 0.85rem;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.countdown-gate-reaction {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.45;
-  font-weight: 500;
-  color: #475569;
 }
 
 .countdown-gate-error {
@@ -507,14 +757,50 @@
   font-size: 0.86rem;
   line-height: 1.45;
   font-weight: 500;
-  color: #b91c1c;
-}
-
-.countdown-gate-error--dark {
   color: #fda4af;
 }
 
-/* Keyframes */
+/* ============================================================================
+   KEYFRAMES
+   ============================================================================ */
+
+@keyframes galaxySpiralRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes accretionOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes accretionInnerVortex {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes lensingPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
 @keyframes countdownStarTwinkle {
   0%,
   100% {
@@ -590,28 +876,8 @@
 }
 
 @media (min-width: 480px) {
-  .countdown-gate-card {
-    padding: 2.75rem 2.25rem 2.25rem;
-  }
-
   .countdown-gate-card--awakening {
     padding: 3rem 2.6rem 2.75rem;
-  }
-
-  .countdown-gate-target {
-    font-size: 1.7rem;
-  }
-
-  .countdown-gate-grid {
-    gap: 0.85rem;
-  }
-
-  .countdown-gate-unit {
-    padding: 1.1rem 0.5rem 0.95rem;
-  }
-
-  .countdown-gate-digits {
-    font-size: 2.45rem;
   }
 }
 
@@ -621,6 +887,10 @@
     transition-duration: 0.01ms;
   }
 
+  .black-hole-galaxy-svg,
+  .black-hole-accretion-outer::before,
+  .black-hole-accretion-inner::before,
+  .black-hole-lensing-halo,
   .countdown-gate-star,
   .countdown-gate-sparkle-svg,
   .countdown-gate-bokeh,

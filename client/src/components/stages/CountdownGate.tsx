@@ -1,9 +1,10 @@
-import { AnimatePresence, motion, useAnimation } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { CSSProperties } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, createSession, fetchCountdownStatus } from '../../services/api';
 import type { CountdownStatus } from '../../types/api';
 import { ambientMusic } from '../../utils/ambientMusic';
+import { SoundToggleButton } from '../ui/SoundToggleButton';
 import './CountdownGate.css';
 
 export interface CountdownGateProps {
@@ -27,7 +28,7 @@ interface StarParticle {
   readonly sizePx: number;
   readonly delaySec: number;
   readonly durationSec: number;
-  readonly warmGold: boolean;
+  readonly tint: 'white' | 'gold' | 'violet';
 }
 
 interface BokehOrb {
@@ -56,99 +57,44 @@ interface JourneyStageNode {
   readonly label: string;
 }
 
+const DEFAULT_TEST_MIDNIGHT_SECONDS = 15;
+const MIN_TEST_MIDNIGHT_SECONDS = 1;
+const MAX_TEST_MIDNIGHT_SECONDS = 3_600;
+const SINGULARITY_SWAP_DELAY_MS = 420;
+const SINGULARITY_TOTAL_MS = 1_200;
+
 const JOURNEY_STAGES: readonly JourneyStageNode[] = [
   { id: 'seals', label: 'The Seals' },
   { id: 'wish', label: 'The Wish' },
   { id: 'sky', label: 'The Sky' },
 ];
 
-function JourneyStageIcon({ stage }: { readonly stage: JourneyStageId }) {
-  if (stage === 'seals') {
-    // Minimalist wax-seal & keyhole icon
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        className="countdown-gate-journey-icon"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="8.25" />
-        <circle cx="12" cy="10.2" r="1.9" />
-        <path d="M12 12.1v3.4" />
-      </svg>
-    );
-  }
-
-  if (stage === 'wish') {
-    // Minimalist candle-flame icon
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        className="countdown-gate-journey-icon"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12 3.8c1.6 2.1 2.7 3.7 2.7 5.3a2.7 2.7 0 0 1-5.4 0c0-1.6 1.1-3.2 2.7-5.3Z" />
-        <rect x="9.25" y="13.2" width="5.5" height="6.8" rx="1.2" />
-      </svg>
-    );
-  }
-
-  // Minimalist sky-lantern icon
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="countdown-gate-journey-icon"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M7.5 6.8C7.5 5 9.5 4 12 4s4.5 1 4.5 2.8l-1.4 9.6c-.1.7-.7 1.2-1.4 1.2h-3.4c-.7 0-1.3-.5-1.4-1.2L7.5 6.8Z" />
-      <path d="M9.6 17.6h4.8" />
-      <path d="M12 17.6V20" />
-      <path d="M10.4 12.6c.45-.9 1.05-1.4 1.6-1.9.55.5 1.15 1 1.6 1.9" />
-    </svg>
-  );
-}
-
-const EARLY_TAP_MESSAGES: readonly string[] = [
-  "Have patience, dear — midnight hasn't struck yet! 🕰️",
-  'Nice try! Even time refuses to rush for you today 😉',
-  'Still locked! Go grab a snack and let the clock do its job 🍫',
-  "Okay, okay, clicking faster won't speed up the universe ✨",
-];
-
-// Deterministic starlight coordinates for pure, flicker-free rendering
+// Deterministic deep-space & twilight starfield coordinates for pure, flicker-free rendering
 const STAR_PARTICLES: readonly StarParticle[] = [
-  { id: 1, leftPct: 8, topPct: 12, sizePx: 2.5, delaySec: 0.2, durationSec: 3.4, warmGold: true },
-  { id: 2, leftPct: 19, topPct: 24, sizePx: 2, delaySec: 1.4, durationSec: 4.1, warmGold: false },
-  { id: 3, leftPct: 31, topPct: 9, sizePx: 3, delaySec: 0.8, durationSec: 3.8, warmGold: true },
-  { id: 4, leftPct: 45, topPct: 16, sizePx: 2, delaySec: 2.1, durationSec: 4.5, warmGold: false },
-  { id: 5, leftPct: 62, topPct: 11, sizePx: 2.5, delaySec: 0.5, durationSec: 3.2, warmGold: true },
-  { id: 6, leftPct: 76, topPct: 20, sizePx: 3, delaySec: 1.7, durationSec: 4.0, warmGold: false },
-  { id: 7, leftPct: 89, topPct: 14, sizePx: 2.5, delaySec: 0.9, durationSec: 3.6, warmGold: true },
-  { id: 8, leftPct: 12, topPct: 44, sizePx: 2, delaySec: 2.4, durationSec: 4.3, warmGold: false },
-  { id: 9, leftPct: 25, topPct: 68, sizePx: 2.5, delaySec: 1.1, durationSec: 3.7, warmGold: true },
-  { id: 10, leftPct: 85, topPct: 42, sizePx: 2, delaySec: 0.3, durationSec: 4.6, warmGold: false },
-  { id: 11, leftPct: 92, topPct: 63, sizePx: 3, delaySec: 1.9, durationSec: 3.5, warmGold: true },
-  { id: 12, leftPct: 72, topPct: 78, sizePx: 2, delaySec: 2.6, durationSec: 4.2, warmGold: false },
-  { id: 13, leftPct: 14, topPct: 84, sizePx: 2.5, delaySec: 0.6, durationSec: 3.9, warmGold: true },
-  { id: 14, leftPct: 41, topPct: 88, sizePx: 2, delaySec: 1.5, durationSec: 4.4, warmGold: false },
-  { id: 15, leftPct: 58, topPct: 84, sizePx: 2.5, delaySec: 2.2, durationSec: 3.3, warmGold: true },
-  { id: 16, leftPct: 82, topPct: 89, sizePx: 2, delaySec: 0.4, durationSec: 4.1, warmGold: false },
-  { id: 17, leftPct: 6, topPct: 62, sizePx: 2, delaySec: 1.8, durationSec: 3.9, warmGold: false },
-  { id: 18, leftPct: 94, topPct: 31, sizePx: 2.5, delaySec: 2.9, durationSec: 3.6, warmGold: true },
+  { id: 1, leftPct: 6, topPct: 10, sizePx: 2.5, delaySec: 0.2, durationSec: 3.4, tint: 'gold' },
+  { id: 2, leftPct: 14, topPct: 22, sizePx: 2, delaySec: 1.4, durationSec: 4.1, tint: 'white' },
+  { id: 3, leftPct: 23, topPct: 8, sizePx: 3, delaySec: 0.8, durationSec: 3.8, tint: 'gold' },
+  { id: 4, leftPct: 36, topPct: 15, sizePx: 2, delaySec: 2.1, durationSec: 4.5, tint: 'violet' },
+  { id: 5, leftPct: 48, topPct: 7, sizePx: 2.2, delaySec: 0.5, durationSec: 3.2, tint: 'white' },
+  { id: 6, leftPct: 62, topPct: 11, sizePx: 2.5, delaySec: 1.7, durationSec: 4.0, tint: 'gold' },
+  { id: 7, leftPct: 75, topPct: 18, sizePx: 3, delaySec: 0.9, durationSec: 3.6, tint: 'white' },
+  { id: 8, leftPct: 88, topPct: 12, sizePx: 2.5, delaySec: 2.4, durationSec: 4.3, tint: 'gold' },
+  { id: 9, leftPct: 94, topPct: 28, sizePx: 2, delaySec: 1.1, durationSec: 3.7, tint: 'violet' },
+  { id: 10, leftPct: 9, topPct: 41, sizePx: 2, delaySec: 0.3, durationSec: 4.6, tint: 'white' },
+  { id: 11, leftPct: 18, topPct: 67, sizePx: 2.5, delaySec: 1.9, durationSec: 3.5, tint: 'gold' },
+  { id: 12, leftPct: 86, topPct: 43, sizePx: 2, delaySec: 2.6, durationSec: 4.2, tint: 'white' },
+  { id: 13, leftPct: 92, topPct: 64, sizePx: 3, delaySec: 0.6, durationSec: 3.9, tint: 'gold' },
+  { id: 14, leftPct: 78, topPct: 79, sizePx: 2, delaySec: 1.5, durationSec: 4.4, tint: 'violet' },
+  { id: 15, leftPct: 11, topPct: 85, sizePx: 2.5, delaySec: 2.2, durationSec: 3.3, tint: 'gold' },
+  { id: 16, leftPct: 29, topPct: 91, sizePx: 2, delaySec: 0.4, durationSec: 4.1, tint: 'white' },
+  { id: 17, leftPct: 44, topPct: 87, sizePx: 2, delaySec: 1.8, durationSec: 3.9, tint: 'white' },
+  { id: 18, leftPct: 60, topPct: 89, sizePx: 2.5, delaySec: 2.9, durationSec: 3.6, tint: 'gold' },
+  { id: 19, leftPct: 83, topPct: 90, sizePx: 2, delaySec: 0.7, durationSec: 4.3, tint: 'white' },
+  { id: 20, leftPct: 5, topPct: 62, sizePx: 2, delaySec: 2.0, durationSec: 3.8, tint: 'violet' },
+  { id: 21, leftPct: 28, topPct: 27, sizePx: 1.8, delaySec: 1.2, durationSec: 3.5, tint: 'white' },
+  { id: 22, leftPct: 70, topPct: 29, sizePx: 1.8, delaySec: 0.1, durationSec: 4.0, tint: 'gold' },
+  { id: 23, leftPct: 33, topPct: 76, sizePx: 1.8, delaySec: 2.5, durationSec: 3.6, tint: 'violet' },
+  { id: 24, leftPct: 67, topPct: 74, sizePx: 2.2, delaySec: 1.0, durationSec: 4.2, tint: 'white' },
 ];
 
 const BOKEH_ORBS: readonly BokehOrb[] = [
@@ -171,8 +117,37 @@ const SPARKLE_ACCENTS: readonly SparkleAccent[] = [
   { id: 4, leftPct: 80, topPct: 72, sizePx: 15, delaySec: 0.9, durationSec: 5.0 },
 ];
 
-function splitCountdown(ms: number): CountdownParts {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+/**
+ * Parses `?testMidnight=true` and optional `?testSeconds=<number>` from the URL.
+ * Returns the local test countdown duration in milliseconds, or `null` when inactive.
+ */
+function parseTestMidnightDurationMs(): number | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('testMidnight') !== 'true') {
+    return null;
+  }
+
+  const rawSeconds = params.get('testSeconds');
+  if (rawSeconds !== null && rawSeconds.trim() !== '') {
+    const parsed = Number(rawSeconds);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const clampedSeconds = Math.min(
+        MAX_TEST_MIDNIGHT_SECONDS,
+        Math.max(MIN_TEST_MIDNIGHT_SECONDS, Math.floor(parsed)),
+      );
+      return clampedSeconds * 1_000;
+    }
+  }
+
+  return DEFAULT_TEST_MIDNIGHT_SECONDS * 1_000;
+}
+
+function splitSecondsToParts(totalSecondsInput: number): CountdownParts {
+  const totalSeconds = Math.max(0, Math.floor(totalSecondsInput));
   const days = Math.floor(totalSeconds / 86_400);
   const hours = Math.floor((totalSeconds % 86_400) / 3_600);
   const minutes = Math.floor((totalSeconds % 3_600) / 60);
@@ -187,13 +162,182 @@ function splitCountdown(ms: number): CountdownParts {
   };
 }
 
+function JourneyStageIcon({ stage }: { readonly stage: JourneyStageId }) {
+  if (stage === 'seals') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="countdown-gate-journey-icon"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="8.25" />
+        <circle cx="12" cy="10.2" r="1.9" />
+        <path d="M12 12.1v3.4" />
+      </svg>
+    );
+  }
+
+  if (stage === 'wish') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="countdown-gate-journey-icon"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3.8c1.6 2.1 2.7 3.7 2.7 5.3a2.7 2.7 0 0 1-5.4 0c0-1.6 1.1-3.2 2.7-5.3Z" />
+        <rect x="9.25" y="13.2" width="5.5" height="6.8" rx="1.2" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="countdown-gate-journey-icon"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7.5 6.8C7.5 5 9.5 4 12 4s4.5 1 4.5 2.8l-1.4 9.6c-.1.7-.7 1.2-1.4 1.2h-3.4c-.7 0-1.3-.5-1.4-1.2L7.5 6.8Z" />
+      <path d="M9.6 17.6h4.8" />
+      <path d="M12 17.6V20" />
+      <path d="M10.4 12.6c.45-.9 1.05-1.4 1.6-1.9.55.5 1.15 1 1.6 1.9" />
+    </svg>
+  );
+}
+
+/**
+ * Multi-arm spiral galaxy dust & stardust SVG feeding smoothly into the accretion disk.
+ */
+function SpiralGalaxySvg() {
+  return (
+    <svg viewBox="0 0 600 600" className="black-hole-galaxy-svg" aria-hidden="true">
+      <defs>
+        <radialGradient id="galaxy-nebula-core" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fde68a" stopOpacity="0.34" />
+          <stop offset="32%" stopColor="#9333ea" stopOpacity="0.22" />
+          <stop offset="65%" stopColor="#1e1b4b" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#04050a" stopOpacity="0" />
+        </radialGradient>
+
+        <linearGradient id="spiral-arm-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#fde68a" stopOpacity="0.65" />
+          <stop offset="48%" stopColor="#d97706" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#6d28d9" stopOpacity="0" />
+        </linearGradient>
+
+        <linearGradient id="spiral-arm-violet" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#c4b5fd" stopOpacity="0.52" />
+          <stop offset="45%" stopColor="#7c3aed" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#0b0f29" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      <circle cx="300" cy="300" r="290" fill="url(#galaxy-nebula-core)" />
+
+      {/* Primary logarithmic spiral dust arms curving inward */}
+      <g fill="none" strokeLinecap="round">
+        <path
+          d="M 300 300 C 345 258, 412 246, 466 286 C 524 328, 536 420, 474 484 C 414 544, 306 560, 214 522"
+          stroke="url(#spiral-arm-gold)"
+          strokeWidth="18"
+          opacity="0.52"
+        />
+        <path
+          d="M 300 300 C 255 342, 188 354, 134 314 C 76 272, 64 180, 126 116 C 186 56, 294 40, 386 78"
+          stroke="url(#spiral-arm-gold)"
+          strokeWidth="18"
+          opacity="0.52"
+        />
+        <path
+          d="M 300 300 C 258 256, 250 186, 294 134 C 338 82, 428 74, 492 134 C 546 184, 560 282, 526 368"
+          stroke="url(#spiral-arm-violet)"
+          strokeWidth="14"
+          opacity="0.58"
+        />
+        <path
+          d="M 300 300 C 342 344, 350 414, 306 466 C 262 518, 172 526, 108 466 C 54 416, 40 318, 74 232"
+          stroke="url(#spiral-arm-violet)"
+          strokeWidth="14"
+          opacity="0.58"
+        />
+
+        {/* Fine inner filament dust trails */}
+        <path
+          d="M 300 300 C 338 274, 392 278, 434 316 C 478 356, 476 428, 422 468"
+          stroke="#fde68a"
+          strokeWidth="2.5"
+          strokeOpacity="0.45"
+        />
+        <path
+          d="M 300 300 C 262 326, 208 322, 166 284 C 122 244, 124 172, 178 132"
+          stroke="#fde68a"
+          strokeWidth="2.5"
+          strokeOpacity="0.45"
+        />
+        <path
+          d="M 300 300 C 276 262, 282 206, 322 164 C 362 122, 434 124, 472 178"
+          stroke="#c4b5fd"
+          strokeWidth="2"
+          strokeOpacity="0.42"
+        />
+        <path
+          d="M 300 300 C 324 338, 318 394, 278 436 C 238 478, 166 476, 128 422"
+          stroke="#c4b5fd"
+          strokeWidth="2"
+          strokeOpacity="0.42"
+        />
+      </g>
+
+      {/* Embedded stardust clusters orbiting within the spiral arms */}
+      {[
+        { cx: 446, cy: 278, r: 2.1, fill: '#fef3c7' },
+        { cx: 492, cy: 360, r: 1.7, fill: '#ddd6fe' },
+        { cx: 440, cy: 468, r: 2.2, fill: '#fde68a' },
+        { cx: 332, cy: 526, r: 1.6, fill: '#f8fafc' },
+        { cx: 156, cy: 322, r: 2.1, fill: '#fef3c7' },
+        { cx: 108, cy: 238, r: 1.8, fill: '#ddd6fe' },
+        { cx: 162, cy: 128, r: 2.2, fill: '#fde68a' },
+        { cx: 274, cy: 76, r: 1.6, fill: '#f8fafc' },
+        { cx: 392, cy: 118, r: 1.9, fill: '#c4b5fd' },
+        { cx: 512, cy: 214, r: 1.7, fill: '#fef08a' },
+        { cx: 204, cy: 482, r: 1.9, fill: '#c4b5fd' },
+        { cx: 92, cy: 386, r: 1.7, fill: '#fef08a' },
+      ].map((dot, idx) => (
+        <circle
+          key={idx}
+          cx={dot.cx}
+          cy={dot.cy}
+          r={dot.r}
+          fill={dot.fill}
+          fillOpacity="0.82"
+        />
+      ))}
+    </svg>
+  );
+}
+
 /**
  * Phase 1 Countdown Gate:
- * - Locked State ("The Quiet Vault"): minimalist #FAFAFC canvas, elevated white shadowed
- *   timer card (DAYS · HRS · MIN · SEC), and muted slate button with escalating wiggle.
- * - Unlocked State ("The Midnight Awakening"): dramatic 1.2s full-viewport morph into a
- *   luminous midnight-indigo & gold twilight sky with rising bokeh, starlight, dark-glass
- *   celebration card, and radiant shimmer CTA that starts /music/reveal.mp3.
+ * - Locked State: Deep-space spinning galaxy & black hole (`#04050a`), zero entry
+ *   buttons, central pitch-black singularity holding the Doomsday-ticking timer,
+ *   5-4-3-2-1 dramatic climax, and a golden-white singularity flash at 00:00:00.
+ * - Unlocked State: Luminous midnight-indigo & gold twilight awakening with equal-sized
+ *   display headlines, 3-stage journey map, and burnished antique-gold CTA.
+ * - Supports `?testMidnight=true` to test the full 12-second climax locally.
  */
 export function CountdownGate({
   initialStatus,
@@ -201,79 +345,157 @@ export function CountdownGate({
   onCancelSmokeTransition,
   onStartCelebration,
 }: CountdownGateProps) {
-  const [targetMs, setTargetMs] = useState<number>(initialStatus.targetMs);
-  const [clockOffsetMs, setClockOffsetMs] = useState<number>(
-    () => initialStatus.serverNowMs - Date.now(),
+  const testMidnightDurationMs = useMemo<number | null>(
+    () => parseTestMidnightDurationMs(),
+    [],
   );
-  const [remainingMs, setRemainingMs] = useState<number>(initialStatus.remainingMs);
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(initialStatus.unlocked);
-  const [tapCount, setTapCount] = useState<number>(0);
+  const isTestMidnightMode = testMidnightDurationMs !== null;
+
+  const [targetMs, setTargetMs] = useState<number>(() =>
+    testMidnightDurationMs !== null
+      ? Date.now() + testMidnightDurationMs
+      : initialStatus.targetMs,
+  );
+  const [clockOffsetMs, setClockOffsetMs] = useState<number>(() =>
+    isTestMidnightMode ? 0 : initialStatus.serverNowMs - Date.now(),
+  );
+  const [remainingMs, setRemainingMs] = useState<number>(() =>
+    testMidnightDurationMs !== null ? testMidnightDurationMs : initialStatus.remainingMs,
+  );
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() =>
+    isTestMidnightMode ? false : initialStatus.unlocked,
+  );
+  const [singularityFlashing, setSingularityFlashing] = useState<boolean>(false);
   const [starting, setStarting] = useState<boolean>(false);
   const [startError, setStartError] = useState<string | null>(null);
 
-  const wiggleControls = useAnimation();
   const verifyingUnlockRef = useRef<boolean>(false);
+  const flashTriggeredRef = useRef<boolean>(false);
+  const lastTickSecondRef = useRef<number | null>(null);
+  const flashTimersRef = useRef<number[]>([]);
 
-  // Sync live countdown against authoritative server clock offset
+  const clearFlashTimers = useCallback((): void => {
+    for (const id of flashTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    flashTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearFlashTimers();
+    };
+  }, [clearFlashTimers]);
+
+  const triggerSingularityUnlock = useCallback((): void => {
+    if (flashTriggeredRef.current) {
+      return;
+    }
+    flashTriggeredRef.current = true;
+    setRemainingMs(0);
+    setSingularityFlashing(true);
+
+    ambientMusic.fadeOutCountdownMusic(650);
+    ambientMusic.playSingularityFlash();
+
+    clearFlashTimers();
+    const swapTimer = window.setTimeout(() => {
+      setIsUnlocked(true);
+    }, SINGULARITY_SWAP_DELAY_MS);
+
+    const endTimer = window.setTimeout(() => {
+      setSingularityFlashing(false);
+    }, SINGULARITY_TOTAL_MS);
+
+    flashTimersRef.current.push(swapTimer, endTimer);
+  }, [clearFlashTimers]);
+
+  // Start /music/countdown.mp3 during locked state and unlock audio on first tap anywhere
+  useEffect(() => {
+    if (isUnlocked || singularityFlashing) {
+      return undefined;
+    }
+
+    ambientMusic.startCountdownMusic();
+
+    const unlockAudioOnFirstGesture = (): void => {
+      if (ambientMusic.isMuted) {
+        return;
+      }
+      ambientMusic.primeOnGesture();
+      ambientMusic.startCountdownMusic();
+    };
+
+    window.addEventListener('pointerdown', unlockAudioOnFirstGesture, {
+      passive: true,
+      once: true,
+    });
+    window.addEventListener('keydown', unlockAudioOnFirstGesture, {
+      passive: true,
+      once: true,
+    });
+
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudioOnFirstGesture);
+      window.removeEventListener('keydown', unlockAudioOnFirstGesture);
+    };
+  }, [isUnlocked, singularityFlashing]);
+
+  // Live countdown loop synced against authoritative server offset (or local 12s test mode)
   useEffect(() => {
     if (isUnlocked) {
       setRemainingMs(0);
-      setTapCount(0);
       return undefined;
     }
 
     const tick = (): void => {
-      const estimatedServerNow = Date.now() + clockOffsetMs;
-      const nextRemaining = Math.max(0, targetMs - estimatedServerNow);
+      if (flashTriggeredRef.current) {
+        return;
+      }
+
+      const estimatedNow = Date.now() + clockOffsetMs;
+      const nextRemaining = Math.max(0, targetMs - estimatedNow);
       setRemainingMs(nextRemaining);
 
-      if (nextRemaining === 0 && !verifyingUnlockRef.current) {
-        verifyingUnlockRef.current = true;
-        void fetchCountdownStatus()
-          .then((fresh) => {
-            setTargetMs(fresh.targetMs);
-            setClockOffsetMs(fresh.serverNowMs - Date.now());
-            setRemainingMs(fresh.remainingMs);
-            if (fresh.unlocked) {
-              setIsUnlocked(true);
-              setTapCount(0);
-            }
-          })
-          .catch(() => {
-            // Keep ticking and retry on next interval cycle if network blipped
-          })
-          .finally(() => {
-            verifyingUnlockRef.current = false;
-          });
+      const nextSecondsLeft = Math.ceil(nextRemaining / 1000);
+      if (nextSecondsLeft > 0 && nextSecondsLeft !== lastTickSecondRef.current) {
+        lastTickSecondRef.current = nextSecondsLeft;
+        ambientMusic.playClockTick(nextSecondsLeft <= 5);
+      }
+
+      if (nextRemaining === 0) {
+        if (isTestMidnightMode) {
+          triggerSingularityUnlock();
+          return;
+        }
+
+        if (!verifyingUnlockRef.current) {
+          verifyingUnlockRef.current = true;
+          void fetchCountdownStatus()
+            .then((fresh) => {
+              setTargetMs(fresh.targetMs);
+              setClockOffsetMs(fresh.serverNowMs - Date.now());
+              setRemainingMs(fresh.remainingMs);
+              if (fresh.unlocked) {
+                triggerSingularityUnlock();
+              }
+            })
+            .catch(() => {
+              // Keep ticking and retry on next cycle if network blipped
+            })
+            .finally(() => {
+              verifyingUnlockRef.current = false;
+            });
+        }
       }
     };
 
     tick();
-    const intervalId = window.setInterval(tick, 250);
+    const intervalId = window.setInterval(tick, 100);
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [clockOffsetMs, isUnlocked, targetMs]);
-
-  function handleLockedTap(): void {
-    setStartError(null);
-    const nextCount = tapCount + 1;
-    setTapCount(nextCount);
-
-    // Escalate horizontal wiggle amplitude gently across early taps (capped for smoothness)
-    const amplitude = Math.min(1 + (nextCount - 1) * 0.25, 1.85);
-    void wiggleControls.start({
-      x: [
-        -6 * amplitude,
-        6 * amplitude,
-        -4.5 * amplitude,
-        4.5 * amplitude,
-        -2 * amplitude,
-        0,
-      ],
-      transition: { duration: 0.44, ease: 'easeInOut' },
-    });
-  }
+  }, [clockOffsetMs, isTestMidnightMode, isUnlocked, targetMs, triggerSingularityUnlock]);
 
   async function handleStartClick(): Promise<void> {
     if (starting) {
@@ -294,13 +516,15 @@ export function CountdownGate({
       onCancelSmokeTransition?.();
       if (error instanceof ApiError && error.code === 'COUNTDOWN_LOCKED') {
         ambientMusic.stopMusic();
-        // Server clock hasn't quite crossed midnight yet — resync cleanly
         try {
           const fresh = await fetchCountdownStatus();
           setTargetMs(fresh.targetMs);
           setClockOffsetMs(fresh.serverNowMs - Date.now());
           setRemainingMs(fresh.remainingMs);
-          setIsUnlocked(fresh.unlocked);
+          if (!fresh.unlocked) {
+            flashTriggeredRef.current = false;
+            setIsUnlocked(false);
+          }
         } catch {
           // Ignore secondary sync failure
         }
@@ -316,11 +540,9 @@ export function CountdownGate({
     }
   }
 
-  const parts = splitCountdown(isUnlocked ? 0 : remainingMs);
-  const earlyMessage =
-    !isUnlocked && tapCount > 0
-      ? EARLY_TAP_MESSAGES[(tapCount - 1) % EARLY_TAP_MESSAGES.length]
-      : null;
+  const secondsLeft = isUnlocked ? 0 : Math.ceil(remainingMs / 1000);
+  const isFinalFive = !isUnlocked && secondsLeft > 0 && secondsLeft <= 5;
+  const parts = splitSecondsToParts(secondsLeft);
 
   const timerUnits: ReadonlyArray<{ readonly label: string; readonly value: string }> = [
     { label: 'DAYS', value: parts.days },
@@ -335,7 +557,31 @@ export function CountdownGate({
         isUnlocked ? 'countdown-gate-page--unlocked' : 'countdown-gate-page--locked'
       }`}
     >
-      {/* Full-viewport twilight gradient + celestial particles fade smoothly in at midnight */}
+      {/* Discreet corner audio mute/unmute icon (also unlocks mobile audio on tap) */}
+      <SoundToggleButton />
+
+      {/* Shared deep-space / twilight starfield */}
+      <div className="countdown-gate-starfield" aria-hidden="true">
+        {STAR_PARTICLES.map((star) => {
+          const starStyle: CSSProperties = {
+            left: `${star.leftPct}%`,
+            top: `${star.topPct}%`,
+            width: `${star.sizePx}px`,
+            height: `${star.sizePx}px`,
+            animationDelay: `${star.delaySec}s`,
+            animationDuration: `${star.durationSec}s`,
+          };
+          return (
+            <span
+              key={star.id}
+              className={`countdown-gate-star countdown-gate-star--${star.tint}`}
+              style={starStyle}
+            />
+          );
+        })}
+      </div>
+
+      {/* Full-viewport twilight celebration backdrop cross-fades in cleanly upon midnight unlock */}
       <div
         className={`countdown-gate-twilight-backdrop ${
           isUnlocked ? 'countdown-gate-twilight-backdrop--visible' : ''
@@ -346,28 +592,6 @@ export function CountdownGate({
 
         {isUnlocked && (
           <>
-            <div className="countdown-gate-stars">
-              {STAR_PARTICLES.map((star) => {
-                const starStyle: CSSProperties = {
-                  left: `${star.leftPct}%`,
-                  top: `${star.topPct}%`,
-                  width: `${star.sizePx}px`,
-                  height: `${star.sizePx}px`,
-                  animationDelay: `${star.delaySec}s`,
-                  animationDuration: `${star.durationSec}s`,
-                };
-                return (
-                  <span
-                    key={star.id}
-                    className={`countdown-gate-star ${
-                      star.warmGold ? 'countdown-gate-star--gold' : ''
-                    }`}
-                    style={starStyle}
-                  />
-                );
-              })}
-            </div>
-
             <div className="countdown-gate-sparkles">
               {SPARKLE_ACCENTS.map((sparkle) => {
                 const sparkleStyle: CSSProperties = {
@@ -410,88 +634,93 @@ export function CountdownGate({
         )}
       </div>
 
-      {/* Distinct centerpiece swap between Quiet Vault and Midnight Awakening */}
+      {/* Golden-white singularity expansion flash erupting right at 00:00:00 */}
+      <AnimatePresence>
+        {singularityFlashing && (
+          <motion.div
+            key="singularity-flash"
+            aria-hidden="true"
+            className="countdown-singularity-flash-layer"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 0.96, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.15, times: [0, 0.34, 0.48, 1], ease: 'easeInOut' }}
+          >
+            <motion.div
+              className="countdown-singularity-flash-orb"
+              initial={{ scale: 0.08, opacity: 0.4 }}
+              animate={{ scale: [0.08, 1.4, 2.9], opacity: [0.5, 1, 0] }}
+              transition={{ duration: 1.15, times: [0, 0.36, 1], ease: [0.16, 1, 0.3, 1] }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Viewport Content: Spinning Galaxy & Black Hole -> Midnight Awakening */}
       <AnimatePresence mode="wait">
         {!isUnlocked ? (
           <motion.main
-            key="quiet-vault"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -18, scale: 0.95 }}
+            key="black-hole-vault"
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.12 }}
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="countdown-gate-card countdown-gate-card--vault"
+            className="black-hole-stage"
+            aria-label="Countdown to midnight suspended in a spinning galaxy"
           >
-            <div className="countdown-gate-badge">
-              <span className="countdown-gate-badge-dot" aria-hidden="true" />
-              <span>Nepal Standard Time</span>
-            </div>
-
-            <h1 className="countdown-gate-target">
-              Counting down to December 17 · Midnight
-            </h1>
-
-            <section
-              className="countdown-gate-grid"
-              aria-label="Countdown timer to December 17 midnight"
+            <div
+              className={`black-hole-system ${
+                isFinalFive ? 'black-hole-system--final-five' : ''
+              }`}
             >
-              {timerUnits.map((unit) => (
-                <div key={unit.label} className="countdown-gate-unit">
-                  <span className="countdown-gate-digits">{unit.value}</span>
-                  <span className="countdown-gate-label">{unit.label}</span>
+              {/* Layer 1: Rotating spiral galaxy dust arms */}
+              <div className="black-hole-galaxy-layer" aria-hidden="true">
+                <SpiralGalaxySvg />
+              </div>
+
+              {/* Layer 2: Warped golden-amber & twilight-violet accretion disk */}
+              <div className="black-hole-accretion-outer" aria-hidden="true" />
+              <div className="black-hole-accretion-inner" aria-hidden="true" />
+
+              {/* Layer 3: Gravitational lensing vertical halo */}
+              <div className="black-hole-lensing-halo" aria-hidden="true" />
+
+              {/* Layer 4: Luminous photon ring + pure pitch-black singularity core */}
+              <div className="black-hole-photon-ring">
+                <div className="black-hole-singularity">
+                  <AnimatePresence mode="wait">
+                    {isFinalFive ? (
+                      <motion.div
+                        key={`final-digit-${secondsLeft}`}
+                        initial={{ scale: 1.6, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.72, opacity: 0 }}
+                        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+                        className="black-hole-final-digit"
+                        aria-live="assertive"
+                      >
+                        {secondsLeft}
+                      </motion.div>
+                    ) : (
+                      <motion.section
+                        key="standard-clock"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.28 }}
+                        className="black-hole-clock-grid"
+                        aria-label="Countdown timer to midnight"
+                      >
+                        {timerUnits.map((unit) => (
+                          <div key={unit.label} className="black-hole-clock-unit">
+                            <span className="black-hole-clock-digits">{unit.value}</span>
+                            <span className="black-hole-clock-label">{unit.label}</span>
+                          </div>
+                        ))}
+                      </motion.section>
+                    )}
+                  </AnimatePresence>
                 </div>
-              ))}
-            </section>
-
-            <div className="countdown-gate-action-wrap">
-              <motion.button
-                type="button"
-                onClick={handleLockedTap}
-                animate={wiggleControls}
-                whileTap={{ scale: 0.98 }}
-                className="countdown-gate-btn countdown-gate-btn--locked"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="countdown-gate-lock-icon"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="4" y="11" width="16" height="10" rx="2.5" />
-                  <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
-                </svg>
-                <span>Sealed Until Midnight</span>
-              </motion.button>
-
-              <div className="countdown-gate-feedback" role="status" aria-live="polite">
-                <AnimatePresence mode="wait">
-                  {startError ? (
-                    <motion.p
-                      key="vault-error"
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.22 }}
-                      className="countdown-gate-error"
-                    >
-                      {startError}
-                    </motion.p>
-                  ) : earlyMessage ? (
-                    <motion.p
-                      key={`tap-${tapCount}`}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.24 }}
-                      className="countdown-gate-reaction"
-                    >
-                      {earlyMessage}
-                    </motion.p>
-                  ) : null}
-                </AnimatePresence>
               </div>
             </div>
           </motion.main>
