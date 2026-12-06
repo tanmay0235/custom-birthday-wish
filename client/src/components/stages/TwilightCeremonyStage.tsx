@@ -43,7 +43,8 @@ type CeremonyStep =
   | 'cake_exiting'
   | 'wish_interlude'
   | 'lantern_unlit'
-  | 'lantern_igniting'
+  | 'lantern_burner'
+  | 'lantern_warming'
   | 'lantern_released';
 
 const HOLD_FILL_SECONDS = 1.8;
@@ -52,7 +53,8 @@ const SMOKE_HOLD_MS = 1_800; // 0.0s -> 1.8s: rising smoke wisps + cheerful cele
 const CAKE_EXIT_MS = 1_200; // 1.8s -> 3.0s: birthday cake fades & lowers smoothly out of view
 const READY_PROMPT_DELAY_MS = 3_400; // Let "send your wish into the sky" linger warmly for 3.4s before asking "Are you ready?"
 const INTERLUDE_EXIT_MS = 480;
-const IGNITION_BLOOM_MS = 1_050;
+const FUEL_IGNITION_PHASE_MS = 1_200; // 0.0s -> 1.2s: small warm burner flame catches at bottom wick first
+const WARM_AIR_GLOW_PHASE_MS = 1_800; // 1.2s -> 3.0s: warm golden-amber air radiates upward through silk panels before lift-off
 
 const LANTERN_SPARKLE_COLORS = ['#fff5d6', '#f5e2b8', '#f5b942', '#fb923c', '#c4b5fd'];
 
@@ -362,17 +364,26 @@ export function TwilightCeremonyStage({
 
     setSyncNotice(null);
     setMatchLit(false);
-    setStep('lantern_igniting');
-    playLanternIgniteChime();
-    // Intensify celebration melody right as the sky lantern ignites and prepares to lift off
-    ambientMusic.intensifyCelebrationMusic();
+
+    // Phase 1 (0.0s - 1.2s): Ignite small warm burner flame at the bottom fuel wick first
+    setStep('lantern_burner');
+    playSingleCandleIgniteSound(2, 3);
 
     clearPhaseTimers();
+
+    // Phase 2 (1.2s - 3.0s): Radiate warm golden-amber glow upward through the silk with gentle pre-launch sway
+    schedulePhaseTimer(() => {
+      setStep('lantern_warming');
+      playLanternIgniteChime();
+    }, FUEL_IGNITION_PHASE_MS);
+
+    // Phase 3 (3.0s+): Intensify music and smoothly launch lantern into the starry sky
     schedulePhaseTimer(() => {
       setStep('lantern_released');
+      ambientMusic.intensifyCelebrationMusic();
       fireLanternReleaseSparkles();
       void persistLanternWish();
-    }, IGNITION_BLOOM_MS);
+    }, FUEL_IGNITION_PHASE_MS + WARM_AIR_GLOW_PHASE_MS);
   }
 
   const showingCake =
@@ -388,7 +399,8 @@ export function TwilightCeremonyStage({
     step === 'cake_exiting' ||
     step === 'wish_interlude' ||
     step === 'lantern_unlit' ||
-    step === 'lantern_igniting' ||
+    step === 'lantern_burner' ||
+    step === 'lantern_warming' ||
     step === 'lantern_released';
   const activeBlowing = step === 'blow_candles' && (isHolding || isMicBlowing);
   const progressPct = Math.round(blowProgress * 100);
@@ -396,14 +408,17 @@ export function TwilightCeremonyStage({
   const lanternVisualState: LanternVisualState =
     step === 'lantern_released'
       ? 'lifting'
-      : step === 'lantern_igniting'
-        ? 'igniting'
-        : 'unlit';
+      : step === 'lantern_warming'
+        ? 'warming'
+        : step === 'lantern_burner'
+          ? 'burner_lit'
+          : 'unlit';
 
   const portraitLighting: PortraitLightingMode =
     step === 'blow_candles' || (step === 'light_candles' && (matchLit || anyCandleLit))
       ? 'candlelight'
-      : step === 'lantern_igniting' ||
+      : step === 'lantern_burner' ||
+          step === 'lantern_warming' ||
           step === 'lantern_released' ||
           (step === 'lantern_unlit' && matchLit)
         ? 'lantern'
@@ -413,7 +428,8 @@ export function TwilightCeremonyStage({
     (step === 'light_candles' && (matchLit || anyCandleLit)) ||
     step === 'blow_candles' ||
     (step === 'lantern_unlit' && matchLit) ||
-    step === 'lantern_igniting' ||
+    step === 'lantern_burner' ||
+    step === 'lantern_warming' ||
     step === 'lantern_released';
 
   const remainingCandles = Math.max(0, CAKE_CANDLE_COUNT - litCandleCount);
@@ -466,13 +482,15 @@ export function TwilightCeremonyStage({
             step === 'wish_interlude' ||
             (step === 'lantern_unlit' && !matchLit)
               ? 0.18
-              : step === 'lantern_igniting'
-                ? 0.9
-                : step === 'lantern_released'
-                  ? 0.55
-                  : step === 'light_candles'
-                    ? 0.34 + (litCandleCount / CAKE_CANDLE_COUNT) * 0.45
-                    : Math.max(0.32, 0.85 - blowProgress * 0.5),
+              : step === 'lantern_burner'
+                ? 0.42
+                : step === 'lantern_warming'
+                  ? 0.9
+                  : step === 'lantern_released'
+                    ? 0.55
+                    : step === 'light_candles'
+                      ? 0.34 + (litCandleCount / CAKE_CANDLE_COUNT) * 0.45
+                      : Math.max(0.32, 0.85 - blowProgress * 0.5),
         }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
         style={{
@@ -556,9 +574,10 @@ export function TwilightCeremonyStage({
                   'Your secret wish rises on the quiet smoke...'}
                 {step === 'lantern_unlit' &&
                   (matchLit
-                    ? "Touch the flame to the lantern's base to release it…"
+                    ? "Touch the flame to the lantern's base to light the wick…"
                     : 'Strike a match to ignite your sky lantern')}
-                {step === 'lantern_igniting' && 'The lantern catches the warm twilight breeze...'}
+                {step === 'lantern_burner' && 'A warm flame catches at the lantern’s base…'}
+                {step === 'lantern_warming' && 'Warm golden air fills the silk panels…'}
               </h1>
 
               {step === 'blow_candles' && (
@@ -873,16 +892,19 @@ export function TwilightCeremonyStage({
               />
             )}
 
-            {/* SUB-STEP D1: Lantern Illuminating Before Lift-Off */}
-            {step === 'lantern_igniting' && (
+            {/* SUB-STEP D1: Two-Phase Lantern Warm-Up Before Lift-Off */}
+            {(step === 'lantern_burner' || step === 'lantern_warming') && (
               <motion.p
-                key="controls-igniting"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+                key={step}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: 0.45 }}
                 className="py-4 text-center font-serif text-lg italic text-amber-200"
               >
-                Warm saffron light fills the lantern… lifting into the stars…
+                {step === 'lantern_burner'
+                  ? 'The fuel wick glows to life…'
+                  : 'Warm crimson-gold radiance fills the silk… gently rising into the stars…'}
               </motion.p>
             )}
 

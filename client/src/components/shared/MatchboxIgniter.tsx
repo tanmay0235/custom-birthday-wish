@@ -489,37 +489,53 @@ export function MatchboxIgniter({
             style={{ x: matchX, y: matchY, touchAction: 'none' }}
             aria-label={matchLit ? litPrompt : unlitPrompt}
           >
-            {/* Match Tip Hitbox + Animated 2D Flame */}
+            {/* Match Tip Hitbox + Calm, Steady Layered Teardrop Flame */}
             <div ref={matchTipRef} className="relative flex items-center justify-center">
               {matchLit && !allIgnited && (
                 <motion.div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-9 flex items-end justify-center"
+                  className="matchbox-flame-anchor"
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 16 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ originX: 0.5, originY: 1 }}
                 >
-                  <div className="absolute -top-3 h-14 w-14 rounded-full bg-amber-400/45 blur-md" />
+                  <div className="matchbox-flame-halo" />
                   <motion.svg
-                    viewBox="0 0 32 46"
-                    className="relative h-11 w-8 overflow-visible"
+                    viewBox="0 0 28 44"
+                    className="matchbox-flame-svg"
+                    style={{ transformOrigin: 'bottom center' }}
                     animate={{
-                      rotate: [-5, 6, -3, 4, -5],
-                      scaleY: [1, 1.12, 0.94, 1.08, 1],
-                      scaleX: [1, 0.93, 1.05, 0.96, 1],
+                      scaleY: [1, 1.05, 0.98, 1],
+                      rotate: [-1.2, 1.2, -0.8, 0],
                     }}
-                    transition={{ duration: 0.36, repeat: Infinity, ease: 'easeInOut' }}
+                    transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }}
                   >
+                    <defs>
+                      <linearGradient id="match-flame-outer" x1="50%" y1="100%" x2="50%" y2="0%">
+                        <stop offset="0%" stopColor="#d97706" stopOpacity="0.95" />
+                        <stop offset="48%" stopColor="#f59e0b" stopOpacity="0.96" />
+                        <stop offset="100%" stopColor="#fb923c" stopOpacity="0.82" />
+                      </linearGradient>
+                      <linearGradient id="match-flame-mid" x1="50%" y1="100%" x2="50%" y2="0%">
+                        <stop offset="0%" stopColor="#f59e0b" />
+                        <stop offset="45%" stopColor="#fbbf24" />
+                        <stop offset="100%" stopColor="#fef08a" />
+                      </linearGradient>
+                    </defs>
+                    {/* Soft amber outer teardrop */}
                     <path
-                      d="M16 44 C7 36, 5 20, 16 4 C27 20, 25 36, 16 44 Z"
-                      fill="#fb923c"
+                      d="M14 42 C6.8 35.5, 6 22, 14 4 C22 22, 21.2 35.5, 14 42 Z"
+                      fill="url(#match-flame-outer)"
                     />
+                    {/* Warm saffron middle body */}
                     <path
-                      d="M16 42 C10 35, 9 23, 16 11 C23 23, 22 35, 16 42 Z"
-                      fill="#fde047"
+                      d="M14 40.5 C9.2 34.8, 9 24, 14 10.5 C19 24, 18.8 34.8, 14 40.5 Z"
+                      fill="url(#match-flame-mid)"
                     />
+                    {/* Bright white-ivory inner core anchored to match head */}
                     <path
-                      d="M16 40 C13 35, 13 28, 16 21 C19 28, 19 35, 16 40 Z"
+                      d="M14 39.2 C11.4 35.2, 11.4 28.4, 14 21 C16.6 28.4, 16.6 35.2, 14 39.2 Z"
                       fill="#fffef5"
                     />
                   </motion.svg>

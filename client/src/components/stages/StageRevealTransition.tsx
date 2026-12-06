@@ -204,7 +204,7 @@ export function StageRevealTransition({
           transition={{ duration: 0.9, delay: 2.8, ease: [0.22, 1, 0.36, 1] }}
           className="max-w-lg font-serif text-xl italic leading-relaxed tracking-wide text-[#e5dfd0]/85 sm:text-2xl"
         >
-          The night is still, and a quiet wish awaits…
+          The night is still, and a quiet wish awaits You...
         </motion.p>
 
         {/* Beat 4 — 3.8s */}

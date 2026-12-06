@@ -1,0 +1,108 @@
+.chinese-lantern-root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.chinese-lantern-stage {
+  position: relative;
+  aspect-ratio: 260 / 370;
+  width: 100%;
+  max-width: 224px;
+}
+
+.chinese-lantern-svg {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 20px 36px rgba(5, 6, 18, 0.68));
+}
+
+.chinese-lantern-fuel-hitbox {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 56.2%;
+  z-index: 20;
+  width: 84px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+
+.chinese-lantern-fuel-ring {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  border: 1px solid rgba(252, 211, 120, 0.78);
+  background: rgba(245, 168, 56, 0.18);
+  filter: blur(1.5px);
+}
+
+/* Organic wind sway anchored to the bottom wooden ring */
+.chinese-lantern-tail-group {
+  transform-box: view-box;
+  transform-origin: 130px 218px;
+  animation: chineseLanternTailSway 4.4s ease-in-out infinite;
+}
+
+.chinese-lantern-tail-group--buoyant {
+  animation-duration: 3.1s;
+}
+
+.chinese-lantern-ribbon-primary {
+  transform-box: view-box;
+  transform-origin: 130px 258px;
+  animation: chineseLanternRibbonWave 3.8s ease-in-out infinite;
+}
+
+.chinese-lantern-ribbon-secondary {
+  transform-box: view-box;
+  transform-origin: 130px 258px;
+  animation: chineseLanternRibbonWaveAlt 4.2s ease-in-out infinite;
+}
+
+@keyframes chineseLanternTailSway {
+  0%,
+  100% {
+    transform: rotate(-3.2deg);
+  }
+  50% {
+    transform: rotate(3.6deg);
+  }
+}
+
+@keyframes chineseLanternRibbonWave {
+  0%,
+  100% {
+    transform: skewX(-3.5deg) rotate(-2deg);
+  }
+  50% {
+    transform: skewX(4.5deg) rotate(3deg);
+  }
+}
+
+@keyframes chineseLanternRibbonWaveAlt {
+  0%,
+  100% {
+    transform: skewX(3deg) rotate(2.2deg);
+  }
+  50% {
+    transform: skewX(-4deg) rotate(-2.8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chinese-lantern-tail-group,
+  .chinese-lantern-ribbon-primary,
+  .chinese-lantern-ribbon-secondary {
+    animation: none;
+  }
+}
