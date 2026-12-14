@@ -1,0 +1,169 @@
+.starlit-camp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    #070a1d 0%,
+    #111234 32%,
+    #251b45 58%,
+    #4c2b3d 77%,
+    #7e4538 89%,
+    #1b141a 100%
+  );
+  transition: opacity 1.1s ease;
+}
+
+.starlit-camp-backdrop--subdued {
+  opacity: 0.42;
+}
+
+/* Warm amber dusk glow rising just behind the mountain horizon */
+.starlit-camp-dusk-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 88% 36% at 50% 74%,
+      rgba(244, 152, 74, 0.34) 0%,
+      rgba(196, 94, 62, 0.16) 46%,
+      transparent 78%
+    ),
+    radial-gradient(
+      circle at 22% 66%,
+      rgba(251, 186, 84, 0.24) 0%,
+      rgba(245, 158, 11, 0.08) 28%,
+      transparent 56%
+    );
+}
+
+/* Full-bleed mountain ridge, pine trees, glowing A-frame tent & fairy lights SVG */
+.starlit-camp-scene-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Subtle pure-CSS warm lantern breathing inside the canvas tent */
+.starlit-camp-tent-glow {
+  animation: campTentGlowBreathe 3.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.starlit-camp-fairy-bulb {
+  animation: campFairyTwinkle 3.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.starlit-camp-fairy-bulb--alt {
+  animation-delay: -1.6s;
+  animation-duration: 3.7s;
+}
+
+/* 16 Realistic Pure-CSS 60fps Jugnu (Chartreuse-Gold Bioluminescent Fireflies) */
+.starlit-camp-fireflies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.starlit-camp-jugnu-orbit {
+  position: absolute;
+  will-change: transform;
+  animation: jugnuOrganicFloat var(--ff-duration, 10s) ease-in-out var(--ff-delay, 0s) infinite;
+}
+
+.starlit-camp-jugnu-core {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    #f7ffd6 0%,
+    #d9ff66 42%,
+    #ffe47a 72%,
+    rgba(217, 255, 102, 0) 100%
+  );
+  box-shadow:
+    0 0 6px rgba(217, 255, 102, 0.95),
+    0 0 15px rgba(217, 255, 102, 0.65),
+    0 0 26px rgba(255, 228, 122, 0.36);
+  opacity: 0;
+  will-change: opacity, transform;
+  animation: jugnuBiolumPulse var(--ff-pulse-dur, 3.4s) ease-in-out var(--ff-pulse-delay, 0s)
+    infinite;
+}
+
+@keyframes campTentGlowBreathe {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes campFairyTwinkle {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Smooth 3-waypoint organic floating path */
+@keyframes jugnuOrganicFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(var(--ff-dx1, 22px), var(--ff-dy1, -24px), 0);
+  }
+  68% {
+    transform: translate3d(var(--ff-dx2, -16px), var(--ff-dy2, -46px), 0);
+  }
+}
+
+/* Asynchronous bioluminescent jugnu glow pulse */
+@keyframes jugnuBiolumPulse {
+  0%,
+  14%,
+  100% {
+    opacity: 0.06;
+    transform: scale(0.72);
+  }
+  42% {
+    opacity: var(--ff-opacity, 0.92);
+    transform: scale(1.22);
+  }
+  62% {
+    opacity: calc(var(--ff-opacity, 0.92) * 0.55);
+    transform: scale(0.95);
+  }
+  78% {
+    opacity: var(--ff-opacity, 0.92);
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starlit-camp-tent-glow,
+  .starlit-camp-fairy-bulb,
+  .starlit-camp-jugnu-orbit,
+  .starlit-camp-jugnu-core {
+    animation: none;
+  }
+
+  .starlit-camp-jugnu-core {
+    opacity: 0.5;
+  }
+}

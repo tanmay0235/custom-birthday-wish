@@ -2,10 +2,12 @@ import { useEffect, useRef } from 'react';
 import { ambientMusic } from '../../utils/ambientMusic';
 
 export interface KathmanduSkyCanvasProps {
-  /** Triggers the hero paper sky lantern to ascend and starts the continuous Firework Climax */
+  /** Triggers the hero Chinese sky lantern to ascend and starts the continuous Firework Climax */
   readonly lanternReleased: boolean;
   /** Warms ambient floating embers when candles or lantern are lit */
   readonly warmGlow: boolean;
+  /** Skips drawing opaque lower mountain polygons when StarlitCampBackdrop renders the ridges & tent */
+  readonly hideHorizonMountains?: boolean;
   readonly className?: string;
 }
 
@@ -229,7 +231,31 @@ function drawKathmanduMountains(
   ctx.restore();
 }
 
-function drawChineseLantern(
+function drawLotusPetalCanvas(
+  ctx: CanvasRenderingContext2D,
+  angleRad: number,
+  width: number,
+  length: number,
+  fill: CanvasGradient | string,
+  alpha: number,
+): void {
+  ctx.save();
+  ctx.rotate(angleRad);
+  ctx.globalAlpha *= alpha;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-width, -length * 0.25, -width * 0.92, -length * 0.72, 0, -length);
+  ctx.bezierCurveTo(width * 0.92, -length * 0.72, width, -length * 0.25, 0, 0);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 232, 174, 0.55)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBloomingLotusLantern(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -246,154 +272,80 @@ function drawChineseLantern(
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  const flicker = 0.96 + Math.sin(timeSec * 6.5) * 0.04;
-  const tailSway1 = Math.sin(timeSec * 2.1) * 7.5;
-  const tailSway2 = Math.sin(timeSec * 2.1 - 1.15) * 12;
-  const tailSway3 = Math.sin(timeSec * 2.1 - 2.2) * 15;
+  const flicker = 0.95 + Math.sin(timeSec * 6.8) * 0.05;
 
-  // Wide atmospheric crimson-amber outer halo
-  const outerHalo = ctx.createRadialGradient(0, 4, 4, 0, 4, 102 * flicker);
-  outerHalo.addColorStop(0, 'rgba(255, 224, 142, 0.56)');
-  outerHalo.addColorStop(0.38, 'rgba(236, 126, 44, 0.26)');
-  outerHalo.addColorStop(0.72, 'rgba(185, 42, 34, 0.1)');
-  outerHalo.addColorStop(1, 'rgba(185, 42, 34, 0)');
+  // Wide atmospheric saffron-gold & rose outer halo
+  const outerHalo = ctx.createRadialGradient(0, -10, 4, 0, -10, 108 * flicker);
+  outerHalo.addColorStop(0, 'rgba(255, 234, 158, 0.62)');
+  outerHalo.addColorStop(0.36, 'rgba(244, 146, 56, 0.28)');
+  outerHalo.addColorStop(0.7, 'rgba(196, 44, 62, 0.12)');
+  outerHalo.addColorStop(1, 'rgba(196, 44, 62, 0)');
   ctx.fillStyle = outerHalo;
   ctx.beginPath();
-  ctx.arc(0, 4, 102 * flicker, 0, Math.PI * 2);
+  ctx.arc(0, -10, 108 * flicker, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hanging Chinese decorative knot, crimson-gold tassel & undulating ribbon tail
-  ctx.save();
-  // Braided gold hanging cord
-  ctx.strokeStyle = '#e5b85c';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(0, 27);
-  ctx.lineTo(tailSway1 * 0.2, 37);
-  ctx.stroke();
+  const outerPetalGrad = ctx.createLinearGradient(0, 0, 0, -48);
+  outerPetalGrad.addColorStop(0, '#881337');
+  outerPetalGrad.addColorStop(0.42, '#dc2626');
+  outerPetalGrad.addColorStop(0.78, '#f59e0b');
+  outerPetalGrad.addColorStop(1, '#fef08a');
 
-  // Traditional diamond Chinese knot
-  const knotX = tailSway1 * 0.25;
-  const knotY = 41;
-  ctx.fillStyle = '#991b1b';
-  ctx.strokeStyle = '#f0c86e';
-  ctx.lineWidth = 0.9;
+  const innerPetalGrad = ctx.createLinearGradient(0, 0, 0, -38);
+  innerPetalGrad.addColorStop(0, '#be123c');
+  innerPetalGrad.addColorStop(0.45, '#f97316');
+  innerPetalGrad.addColorStop(1, '#fffbeb');
+
+  // Anchor petals at the lotus base brim (0, 14)
+  ctx.save();
+  ctx.translate(0, 14);
+
+  // Back center crown petal + outer left/right open petals (±58deg)
+  drawLotusPetalCanvas(ctx, 0, 14, 46, outerPetalGrad, 0.94);
+  drawLotusPetalCanvas(ctx, -1.01, 14, 45, outerPetalGrad, 0.95);
+  drawLotusPetalCanvas(ctx, 1.01, 14, 45, outerPetalGrad, 0.95);
+
+  // Mid left/right petals (±36deg)
+  drawLotusPetalCanvas(ctx, -0.63, 12.5, 42, innerPetalGrad, 0.96);
+  drawLotusPetalCanvas(ctx, 0.63, 12.5, 42, innerPetalGrad, 0.96);
+
+  // Glowing golden inner flame burning at the heart of the open lotus
+  const flameHalo = ctx.createRadialGradient(0, -12, 2, 0, -12, 24 * flicker);
+  flameHalo.addColorStop(0, '#ffffff');
+  flameHalo.addColorStop(0.42, '#fef08a');
+  flameHalo.addColorStop(0.8, 'rgba(245, 158, 11, 0.45)');
+  flameHalo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+  ctx.fillStyle = flameHalo;
   ctx.beginPath();
-  ctx.moveTo(knotX, knotY - 4.5);
-  ctx.lineTo(knotX + 4.5, knotY);
-  ctx.lineTo(knotX, knotY + 4.5);
-  ctx.lineTo(knotX - 4.5, knotY);
+  ctx.arc(0, -12, 24 * flicker, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fffef5';
+  ctx.beginPath();
+  ctx.moveTo(0, -2);
+  ctx.bezierCurveTo(-6, -8, -5.5, -19, 0, -27 * flicker);
+  ctx.bezierCurveTo(5.5, -19, 6, -8, 0, -2);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
 
-  // Softly undulating twin silk ribbon tail trailing organically in the night breeze
-  ctx.strokeStyle = 'rgba(185, 28, 28, 0.88)';
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(knotX, knotY + 5);
-  ctx.bezierCurveTo(
-    knotX + tailSway1 * 0.65,
-    knotY + 22,
-    knotX + tailSway2 * 0.85,
-    knotY + 40,
-    knotX + tailSway3,
-    knotY + 60,
-  );
-  ctx.stroke();
+  // Translucent inner front petals (±18deg) framing the inner golden flame
+  drawLotusPetalCanvas(ctx, -0.31, 10.5, 36, innerPetalGrad, 0.86);
+  drawLotusPetalCanvas(ctx, 0.31, 10.5, 36, innerPetalGrad, 0.86);
 
-  // Delicate gold shimmer thread along the primary ribbon tail
-  ctx.strokeStyle = 'rgba(244, 200, 112, 0.72)';
+  // Dark lacquered wooden lotus base & antique-gold brim
+  ctx.fillStyle = '#26100f';
+  ctx.strokeStyle = '#e5be6d';
   ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.moveTo(knotX, knotY + 5);
-  ctx.bezierCurveTo(
-    knotX + tailSway1 * 0.65,
-    knotY + 22,
-    knotX + tailSway2 * 0.85,
-    knotY + 40,
-    knotX + tailSway3,
-    knotY + 58,
-  );
-  ctx.stroke();
-
-  // Secondary shorter crimson-gold tassel strands
-  ctx.strokeStyle = 'rgba(220, 38, 38, 0.82)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(knotX - 1.8, knotY + 5);
-  ctx.quadraticCurveTo(knotX + tailSway1 * 0.45 - 3, knotY + 16, knotX + tailSway2 * 0.5 - 3, knotY + 26);
-  ctx.moveTo(knotX + 1.8, knotY + 5);
-  ctx.quadraticCurveTo(knotX + tailSway1 * 0.45 + 3, knotY + 16, knotX + tailSway2 * 0.5 + 3, knotY + 26);
-  ctx.stroke();
-  ctx.restore();
-
-  // Top dark lacquered cap + antique-gold bevel
-  ctx.fillStyle = '#29100f';
-  ctx.strokeStyle = '#dca94e';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(0, -31, 16, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Rounded traditional Chinese silk lantern body
-  ctx.beginPath();
-  ctx.moveTo(-17, 24);
-  ctx.bezierCurveTo(-34, 12, -34, -18, -16, -31);
-  ctx.quadraticCurveTo(0, -35, 16, -31);
-  ctx.bezierCurveTo(34, -18, 34, 12, 17, 24);
+  ctx.moveTo(-16, 0);
+  ctx.lineTo(-12, 7);
+  ctx.quadraticCurveTo(0, 10, 12, 7);
+  ctx.lineTo(16, 0);
   ctx.closePath();
-
-  const silkGrad = ctx.createRadialGradient(0, 12, 3, 0, -2, 44);
-  silkGrad.addColorStop(0, '#fff9df');
-  silkGrad.addColorStop(0.24, '#ffd36e');
-  silkGrad.addColorStop(0.56, '#eb7728');
-  silkGrad.addColorStop(0.84, '#be2f24');
-  silkGrad.addColorStop(1, '#7f181a');
-  ctx.fillStyle = silkGrad;
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(253, 218, 146, 0.55)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // Delicate horizontal bamboo rib rings & vertical silk seams
-  ctx.strokeStyle = 'rgba(116, 26, 14, 0.42)';
-  ctx.lineWidth = 0.85;
-  ctx.beginPath();
-  ctx.moveTo(-8, 24);
-  ctx.bezierCurveTo(-18, 8, -18, -16, -8, -31);
-  ctx.moveTo(8, 24);
-  ctx.bezierCurveTo(18, 8, 18, -16, 8, -31);
-  ctx.moveTo(-26, -12);
-  ctx.quadraticCurveTo(0, -7, 26, -12);
-  ctx.moveTo(-28, 2);
-  ctx.quadraticCurveTo(0, 7, 28, 2);
-  ctx.moveTo(-24, 14);
-  ctx.quadraticCurveTo(0, 19, 24, 14);
-  ctx.stroke();
-
-  // Bottom dark lacquered wooden ring & aperture
-  ctx.fillStyle = '#29100f';
-  ctx.strokeStyle = '#dca94e';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.ellipse(0, 25, 17.5, 4.4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Glowing inner burner flame at bottom aperture
-  const flameGrad = ctx.createRadialGradient(0, 20, 1, 0, 20, 11 * flicker);
-  flameGrad.addColorStop(0, '#ffffff');
-  flameGrad.addColorStop(0.45, '#ffe082');
-  flameGrad.addColorStop(1, 'rgba(255, 160, 48, 0)');
-  ctx.fillStyle = flameGrad;
-  ctx.beginPath();
-  ctx.arc(0, 20, 11 * flicker, 0, Math.PI * 2);
-  ctx.fill();
-
+  ctx.restore();
   ctx.restore();
 }
 
@@ -523,15 +475,18 @@ function explodeFireworkRocket(
 export function KathmanduSkyCanvas({
   lanternReleased,
   warmGlow,
+  hideHorizonMountains = false,
   className = '',
 }: KathmanduSkyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lanternReleasedRef = useRef<boolean>(lanternReleased);
   const warmGlowRef = useRef<boolean>(warmGlow);
+  const hideHorizonRef = useRef<boolean>(hideHorizonMountains);
   const releaseStartRef = useRef<number | null>(null);
 
   lanternReleasedRef.current = lanternReleased;
   warmGlowRef.current = warmGlow;
+  hideHorizonRef.current = hideHorizonMountains;
 
   useEffect(() => {
     if (lanternReleased && releaseStartRef.current === null) {
@@ -739,8 +694,10 @@ export function KathmanduSkyCanvas({
         ctx.restore();
       }
 
-      // 3. Kathmandu Himalayan mountain range silhouette along the lower horizon
-      drawKathmanduMountains(ctx, width, height, valleyLights, timeSec);
+      // 3. Kathmandu Himalayan mountain range silhouette (skipped when StarlitCampBackdrop provides ridges & tent)
+      if (!hideHorizonRef.current) {
+        drawKathmanduMountains(ctx, width, height, valleyLights, timeSec);
+      }
 
       // 4. Subtle drifting embers / night-sky fireflies
       const emberWarm = warmGlowRef.current || lanternReleasedRef.current;
@@ -773,7 +730,7 @@ export function KathmanduSkyCanvas({
           const lyFrac = (((dl.yFrac - elapsed * dl.speedFrac) % 0.78) + 0.78) % 0.78;
           const lx = dl.xFrac * width + Math.sin(timeSec * 0.55 + dl.phase) * 14;
           const ly = (0.06 + lyFrac) * height;
-          drawChineseLantern(ctx, lx, ly, dl.scale, timeSec + dl.phase, companionFade);
+          drawBloomingLotusLantern(ctx, lx, ly, dl.scale, timeSec + dl.phase, companionFade);
         }
 
         const ascentProgress = Math.min(1, elapsed / 6.5);
@@ -827,7 +784,7 @@ export function KathmanduSkyCanvas({
           ctx.restore();
         }
 
-        drawChineseLantern(ctx, lanternX, lanternY, lanternScale, timeSec, fadeIn);
+        drawBloomingLotusLantern(ctx, lanternX, lanternY, lanternScale, timeSec, fadeIn);
       }
 
       rafId = window.requestAnimationFrame(render);

@@ -6,6 +6,25 @@
   user-select: none;
 }
 
+.artisan-cake-halo {
+  pointer-events: none;
+  position: absolute;
+  top: -1.5rem;
+  width: 18rem;
+  height: 18rem;
+  border-radius: 9999px;
+  filter: blur(48px);
+  transition:
+    opacity 0.65s ease,
+    background-color 0.7s ease,
+    transform 0.65s ease;
+  will-change: transform, opacity;
+}
+
+.artisan-cake-halo--lit {
+  animation: cakeHaloBreathe 2.8s ease-in-out infinite;
+}
+
 .artisan-cake-stage {
   position: relative;
   aspect-ratio: 400 / 360;
@@ -42,4 +61,131 @@
   border: 1px solid rgba(252, 211, 120, 0.78);
   background: rgba(252, 211, 120, 0.18);
   box-shadow: 0 0 12px rgba(246, 188, 76, 0.48);
+  animation: wickTargetPulse 1.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Pure CSS 60fps Candle Flame Flicker — pinned strictly at the wick tip (50% 100%) */
+.artisan-candle-gust-layer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    transform 100ms linear,
+    opacity 120ms linear;
+  will-change: transform, opacity;
+}
+
+.artisan-candle-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  will-change: transform;
+  animation: candleFlameIdleFlicker 1.25s ease-in-out infinite;
+}
+
+.artisan-candle-flame--blowing {
+  animation: candleFlameGustFlicker 0.24s ease-in-out infinite;
+}
+
+.artisan-candle-ignition-bloom {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: candleIgnitionBloom 0.55s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.artisan-candle-flame-enter {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: candleFlamePopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes candleFlameIdleFlicker {
+  0%,
+  100% {
+    transform: scaleY(1) skewX(-1.4deg);
+  }
+  28% {
+    transform: scaleY(1.06) skewX(1.8deg);
+  }
+  56% {
+    transform: scaleY(0.97) skewX(-1.1deg);
+  }
+  80% {
+    transform: scaleY(1.04) skewX(1.2deg);
+  }
+}
+
+@keyframes candleFlameGustFlicker {
+  0%,
+  100% {
+    transform: scaleY(0.92) skewX(5deg);
+  }
+  50% {
+    transform: scaleY(1.1) skewX(-4deg);
+  }
+}
+
+@keyframes candleFlamePopIn {
+  0% {
+    transform: scale(0.15);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes candleIgnitionBloom {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes cakeHaloBreathe {
+  0%,
+  100% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes wickTargetPulse {
+  0%,
+  100% {
+    transform: scale(0.84);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.95;
+  }
+}
+
+@media (min-width: 640px) {
+  .artisan-cake-halo {
+    width: 20rem;
+    height: 20rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artisan-candle-flame,
+  .artisan-candle-flame--blowing,
+  .artisan-cake-halo--lit,
+  .artisan-cake-wick-ring {
+    animation: none;
+  }
 }

@@ -277,28 +277,17 @@ export function BirthdayCakeSvg({
 
   return (
     <div className={`artisan-cake-wrap ${className}`}>
-      {/* Dynamic candlelight room halo projected behind the cake */}
-      <motion.div
+      {/* Dynamic candlelight room halo projected behind the cake (pure CSS breathe) */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-6 h-72 w-72 rounded-full blur-3xl sm:h-80 sm:w-80"
-        animate={{
-          opacity: !anyFlameActive
-            ? 0.13
-            : [lightIntensity * 0.62, lightIntensity * 0.84, lightIntensity * 0.66],
-          scale: !anyFlameActive
-            ? 0.85
-            : activeBlowing
-              ? [1, 0.94, 1.03, 0.96]
-              : [0.98, 1.04, 0.99],
+        className={`artisan-cake-halo ${anyFlameActive ? 'artisan-cake-halo--lit' : ''}`}
+        style={{
+          opacity: !anyFlameActive ? 0.13 : lightIntensity * 0.76,
           backgroundColor: !anyFlameActive
             ? 'rgba(136, 152, 198, 0.22)'
-            : 'rgba(248, 192, 98, 0.42)',
+            : 'rgba(248, 192, 98, 0.44)',
+          transform: !anyFlameActive ? 'scale(0.85)' : undefined,
         }}
-        transition={
-          !anyFlameActive
-            ? { duration: 0.9, ease: 'easeOut' }
-            : { duration: activeBlowing ? 0.32 : 2.6, repeat: Infinity, ease: 'easeInOut' }
-        }
       />
 
       {/* Aspect-locked container keeps each individual wickRef pixel-accurate over its SVG wick */}
@@ -319,15 +308,9 @@ export function BirthdayCakeSvg({
               style={{ left: `${leftPct}%`, top: `${topPct}%` }}
             >
               {highlightWicks && !isCandleLit && !extinguished && (
-                <motion.div
+                <div
                   className="artisan-cake-wick-ring"
-                  animate={{ scale: [0.84, 1.18, 0.84], opacity: [0.45, 0.95, 0.45] }}
-                  transition={{
-                    duration: 1.35,
-                    delay: index * 0.16,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
+                  style={{ animationDelay: `${index * 0.18}s` }}
                 />
               )}
             </div>
@@ -735,78 +718,52 @@ export function BirthdayCakeSvg({
                   />
                 )}
 
-                {/* Individual Ignition Flash Bloom + Live Flame */}
+                {/* Pure CSS 60fps Individual Ignition Bloom + Live Candle Flame */}
                 {isCandleLit && (
-                  <>
-                    <motion.circle
-                      cx={candle.x}
-                      cy={wickTopY - 10}
+                  <g transform={`translate(${candle.x} ${wickTopY})`}>
+                    <circle
+                      cx="0"
+                      cy="-10"
                       r="26"
                       fill="#fde68a"
-                      initial={{ scale: 0.3, opacity: 0.85 }}
-                      animate={{ scale: 1.75, opacity: 0 }}
-                      transition={{ duration: 0.55, ease: 'easeOut' }}
-                      style={{ originX: `${candle.x}px`, originY: `${wickTopY - 10}px` }}
+                      className="artisan-candle-ignition-bloom"
                     />
-                    <motion.g
-                      style={{ originX: `${candle.x}px`, originY: `${wickTopY}px` }}
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{
-                        rotate: activeBlowing
-                          ? [tiltDeg - 6, tiltDeg + 9, tiltDeg - 3, tiltDeg + 6]
-                          : [tiltDeg - 2.5, tiltDeg + 3.2, tiltDeg - 1.5],
-                        scaleX: activeBlowing
-                          ? [squeezeX, squeezeX * 0.86, squeezeX * 1.04]
-                          : [squeezeX, squeezeX * 0.96, squeezeX],
-                        scaleY: activeBlowing
-                          ? [stretchY, stretchY * 1.12, stretchY * 0.88]
-                          : [stretchY, stretchY * 1.05, stretchY * 0.97],
-                        scale: 1,
+                    <g
+                      className="artisan-candle-gust-layer"
+                      style={{
+                        transform: `rotate(${tiltDeg.toFixed(2)}deg) scaleX(${squeezeX.toFixed(3)}) scaleY(${stretchY.toFixed(3)})`,
                         opacity: Math.max(0.28, 1 - clamped * 0.65),
                       }}
-                      transition={{
-                        scale: { type: 'spring', stiffness: 280, damping: 15 },
-                        opacity: { duration: 0.22 },
-                        rotate: {
-                          duration: activeBlowing ? 0.22 : 1.15,
-                          delay: candle.phaseDelay,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                        },
-                        scaleX: {
-                          duration: activeBlowing ? 0.22 : 1.15,
-                          delay: candle.phaseDelay,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                        },
-                        scaleY: {
-                          duration: activeBlowing ? 0.22 : 1.15,
-                          delay: candle.phaseDelay,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                        },
-                      }}
                     >
-                      {/* Soft radial flame halo */}
-                      <circle
-                        cx={candle.x}
-                        cy={wickTopY - 12}
-                        r="26"
-                        fill={`url(#flame-halo-${uid})`}
-                        opacity={Math.max(0.55, lightIntensity)}
-                      />
-                      {/* Outer amber teardrop flame */}
-                      <path
-                        d={`M ${candle.x} ${wickTopY + 1} C ${candle.x - 8.5} ${wickTopY - 6}, ${candle.x - 7.5} ${wickTopY - 22}, ${candle.x} ${wickTopY - 31} C ${candle.x + 7.5} ${wickTopY - 22}, ${candle.x + 8.5} ${wickTopY - 6}, ${candle.x} ${wickTopY + 1} Z`}
-                        fill={`url(#flame-outer-${uid})`}
-                      />
-                      {/* Luminous white-gold inner core */}
-                      <path
-                        d={`M ${candle.x} ${wickTopY - 1} C ${candle.x - 3.8} ${wickTopY - 5}, ${candle.x - 3.4} ${wickTopY - 14}, ${candle.x} ${wickTopY - 19} C ${candle.x + 3.4} ${wickTopY - 14}, ${candle.x + 3.8} ${wickTopY - 5}, ${candle.x} ${wickTopY - 1} Z`}
-                        fill="#fffdf0"
-                      />
-                    </motion.g>
-                  </>
+                      <g className="artisan-candle-flame-enter">
+                        <g
+                          className={`artisan-candle-flame ${
+                            activeBlowing ? 'artisan-candle-flame--blowing' : ''
+                          }`}
+                          style={{ animationDelay: `${candle.phaseDelay}s` }}
+                        >
+                          {/* Soft radial flame halo */}
+                          <circle
+                            cx="0"
+                            cy="-12"
+                            r="26"
+                            fill={`url(#flame-halo-${uid})`}
+                            opacity={Math.max(0.55, lightIntensity)}
+                          />
+                          {/* Outer amber teardrop flame pinned at (0, 0) */}
+                          <path
+                            d="M 0 1 C -8.5 -6, -7.5 -22, 0 -31 C 7.5 -22, 8.5 -6, 0 1 Z"
+                            fill={`url(#flame-outer-${uid})`}
+                          />
+                          {/* Luminous white-gold inner core */}
+                          <path
+                            d="M 0 -1 C -3.8 -5, -3.4 -14, 0 -19 C 3.4 -14, 3.8 -5, 0 -1 Z"
+                            fill="#fffdf0"
+                          />
+                        </g>
+                      </g>
+                    </g>
+                  </g>
                 )}
 
                 {/* Rising curling SVG smoke wisps once extinguished */}

@@ -118,11 +118,11 @@ const SPARKLE_ACCENTS: readonly SparkleAccent[] = [
 ];
 
 /**
- * Parses `?testMidnight=true` and optional `?testSeconds=<number>` from the URL.
- * Returns the local test countdown duration in milliseconds, or `null` when inactive.
+ * Dev-only `?testMidnight=true` and optional `?testSeconds=<number>` local override.
+ * Stripped in production builds via `import.meta.env.DEV`.
  */
 function parseTestMidnightDurationMs(): number | null {
-  if (typeof window === 'undefined') {
+  if (!import.meta.env.DEV || typeof window === 'undefined') {
     return null;
   }
 
@@ -337,7 +337,7 @@ function SpiralGalaxySvg() {
  *   5-4-3-2-1 dramatic climax, and a golden-white singularity flash at 00:00:00.
  * - Unlocked State: Luminous midnight-indigo & gold twilight awakening with equal-sized
  *   display headlines, 3-stage journey map, and burnished antique-gold CTA.
- * - Supports `?testMidnight=true` to test the full 12-second climax locally.
+ * - Supports `?testMidnight=true` (and optional `?testSeconds=N`) in local dev mode.
  */
 export function CountdownGate({
   initialStatus,
@@ -441,7 +441,7 @@ export function CountdownGate({
     };
   }, [isUnlocked, singularityFlashing]);
 
-  // Live countdown loop synced against authoritative server offset (or local 12s test mode)
+  // Live countdown loop synced against authoritative server offset (or local dev test mode)
   useEffect(() => {
     if (isUnlocked) {
       setRemainingMs(0);

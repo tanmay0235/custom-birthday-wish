@@ -53,12 +53,6 @@ export function setSoundMuted(muted: boolean): void {
   }
 }
 
-export function toggleSoundMuted(): boolean {
-  const next = !mutedState;
-  setSoundMuted(next);
-  return next;
-}
-
 /**
  * Low, warm damped stone/wax thud played when a seal rejects an answer.
  */
@@ -259,51 +253,6 @@ export function playSealFollowUpChime(): void {
     gain.connect(ctx.destination);
     osc.start(start);
     osc.stop(start + note.durationSec + 0.04);
-  }
-}
-
-/**
- * Lush ascending Kashi-to-Kathmandu twilight arpeggio played as the velvet stage
- * curtains part for the Grand Birthday Reveal.
- */
-export function playGrandRevealChime(): void {
-  if (mutedState) {
-    return;
-  }
-
-  const ctx = getAudioContext();
-  if (!ctx) {
-    return;
-  }
-
-  const now = ctx.currentTime;
-  const arpeggio: readonly ChimePartial[] = [
-    { frequency: 293.66, delaySec: 0.0, durationSec: 1.9, peakGain: 0.09, type: 'sine' },
-    { frequency: 369.99, delaySec: 0.09, durationSec: 1.8, peakGain: 0.09, type: 'sine' },
-    { frequency: 440.0, delaySec: 0.18, durationSec: 1.8, peakGain: 0.1, type: 'sine' },
-    { frequency: 554.37, delaySec: 0.27, durationSec: 1.85, peakGain: 0.095, type: 'sine' },
-    { frequency: 587.33, delaySec: 0.36, durationSec: 2.0, peakGain: 0.11, type: 'sine' },
-    { frequency: 739.99, delaySec: 0.46, durationSec: 1.9, peakGain: 0.09, type: 'triangle' },
-    { frequency: 880.0, delaySec: 0.56, durationSec: 2.0, peakGain: 0.08, type: 'sine' },
-    { frequency: 1174.66, delaySec: 0.68, durationSec: 2.1, peakGain: 0.065, type: 'triangle' },
-  ];
-
-  for (const note of arpeggio) {
-    const start = now + note.delaySec;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = note.type;
-    osc.frequency.setValueAtTime(note.frequency, start);
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(note.peakGain, start + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0005, start + note.durationSec);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + note.durationSec + 0.05);
   }
 }
 
@@ -661,74 +610,6 @@ export function playSingleCandleIgniteSound(litNumber: number, totalCandles: num
     osc.frequency.setValueAtTime(note.frequency, start);
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(note.peakGain, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0005, start + note.durationSec);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + note.durationSec + 0.04);
-  }
-}
-
-/**
- * Warm wick ignition bloom + golden sparkle chime when the lit match touches the candles.
- */
-export function playCandleIgniteSound(): void {
-  if (mutedState) {
-    return;
-  }
-
-  const ctx = getAudioContext();
-  if (!ctx) {
-    return;
-  }
-
-  const now = ctx.currentTime;
-
-  // Soft warm wick flame catch
-  const puffDuration = 0.26;
-  const puffSamples = Math.floor(ctx.sampleRate * puffDuration);
-  const puffBuffer = ctx.createBuffer(1, puffSamples, ctx.sampleRate);
-  const puffData = puffBuffer.getChannelData(0);
-  for (let i = 0; i < puffSamples; i += 1) {
-    const t = i / puffSamples;
-    puffData[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t);
-  }
-
-  const puffSrc = ctx.createBufferSource();
-  puffSrc.buffer = puffBuffer;
-
-  const puffFilter = ctx.createBiquadFilter();
-  puffFilter.type = 'lowpass';
-  puffFilter.frequency.setValueAtTime(680, now);
-  puffFilter.frequency.exponentialRampToValueAtTime(220, now + puffDuration);
-
-  const puffGain = ctx.createGain();
-  puffGain.gain.setValueAtTime(0.001, now);
-  puffGain.gain.linearRampToValueAtTime(0.14, now + 0.04);
-  puffGain.gain.exponentialRampToValueAtTime(0.0008, now + puffDuration);
-
-  puffSrc.connect(puffFilter);
-  puffFilter.connect(puffGain);
-  puffGain.connect(ctx.destination);
-  puffSrc.start(now);
-  puffSrc.stop(now + puffDuration + 0.02);
-
-  // Warm glowing golden chime cascade as all 5 candles light up
-  const notes: readonly ChimePartial[] = [
-    { frequency: 523.25, delaySec: 0.04, durationSec: 0.85, peakGain: 0.1, type: 'sine' },
-    { frequency: 659.25, delaySec: 0.11, durationSec: 0.9, peakGain: 0.095, type: 'sine' },
-    { frequency: 783.99, delaySec: 0.18, durationSec: 1.0, peakGain: 0.09, type: 'sine' },
-    { frequency: 1046.5, delaySec: 0.26, durationSec: 1.15, peakGain: 0.065, type: 'triangle' },
-  ];
-
-  for (const note of notes) {
-    const start = now + note.delaySec;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = note.type;
-    osc.frequency.setValueAtTime(note.frequency, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(note.peakGain, start + 0.025);
     gain.gain.exponentialRampToValueAtTime(0.0005, start + note.durationSec);
     osc.connect(gain);
     gain.connect(ctx.destination);

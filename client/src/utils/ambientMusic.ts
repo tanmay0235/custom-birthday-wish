@@ -664,10 +664,6 @@ class AmbientMusicController {
     }
   }
 
-  public resumeFinale(): void {
-    this.startCelebrationMusic();
-  }
-
   public setMuted(muted: boolean): void {
     this.muted = muted;
     try {
@@ -713,12 +709,6 @@ class AmbientMusicController {
         }
       }
     }
-  }
-
-  public toggleMute(): boolean {
-    const next = !this.muted;
-    this.setMuted(next);
-    return next;
   }
 }
 

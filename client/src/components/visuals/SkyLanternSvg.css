@@ -1,4 +1,4 @@
-.chinese-lantern-root {
+.lotus-lantern-root {
   position: relative;
   display: flex;
   align-items: center;
@@ -6,14 +6,49 @@
   user-select: none;
 }
 
-.chinese-lantern-stage {
-  position: relative;
-  aspect-ratio: 260 / 370;
-  width: 100%;
-  max-width: 224px;
+.lotus-lantern-aura {
+  pointer-events: none;
+  position: absolute;
+  top: 8%;
+  width: 15rem;
+  height: 15rem;
+  border-radius: 9999px;
+  filter: blur(46px);
+  background: rgba(154, 174, 224, 0.14);
+  opacity: 0.14;
+  transform: scale(0.78);
+  transition:
+    opacity 1.4s ease-out,
+    transform 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 1.1s ease;
+  will-change: transform, opacity;
 }
 
-.chinese-lantern-svg {
+.lotus-lantern-aura--fuse {
+  background: rgba(245, 168, 66, 0.32);
+  opacity: 0.34;
+  transform: scale(0.88);
+}
+
+.lotus-lantern-aura--blooming {
+  background: rgba(251, 184, 72, 0.62);
+  opacity: 0.94;
+  transform: scale(1.22);
+}
+
+.lotus-lantern-stage {
+  position: relative;
+  aspect-ratio: 280 / 370;
+  width: 100%;
+  max-width: 238px;
+  will-change: transform;
+}
+
+.lotus-lantern-stage--blooming {
+  animation: lotusBuoyantHover 2.2s ease-in-out infinite;
+}
+
+.lotus-lantern-svg {
   position: relative;
   z-index: 10;
   width: 100%;
@@ -22,14 +57,15 @@
   filter: drop-shadow(0 20px 36px rgba(5, 6, 18, 0.68));
 }
 
-.chinese-lantern-fuel-hitbox {
+/* Hitbox anchored strictly at the bottom tip of the hanging braided fuse-tail */
+.lotus-fuse-tip-hitbox {
   pointer-events: none;
   position: absolute;
   left: 50%;
-  top: 56.2%;
+  top: 91.2%;
   z-index: 20;
-  width: 84px;
-  height: 44px;
+  width: 66px;
+  height: 52px;
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
@@ -37,72 +73,228 @@
   border-radius: 9999px;
 }
 
-.chinese-lantern-fuel-ring {
-  width: 100%;
-  height: 100%;
+.lotus-fuse-tip-ring {
+  width: 44px;
+  height: 44px;
   border-radius: 9999px;
-  border: 1px solid rgba(252, 211, 120, 0.78);
-  background: rgba(245, 168, 56, 0.18);
-  filter: blur(1.5px);
+  border: 1.5px solid rgba(253, 224, 128, 0.85);
+  background: rgba(245, 168, 56, 0.22);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.55);
+  animation: lotusFuseTipPulse 1.3s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
-/* Organic wind sway anchored to the bottom wooden ring */
-.chinese-lantern-tail-group {
+/* Hanging braided fuse-tail consuming upward smoothly over 1.8s */
+.lotus-fuse-cord {
   transform-box: view-box;
-  transform-origin: 130px 218px;
-  animation: chineseLanternTailSway 4.4s ease-in-out infinite;
+  transform-origin: 140px 224px;
+  will-change: transform, opacity;
 }
 
-.chinese-lantern-tail-group--buoyant {
-  animation-duration: 3.1s;
+.lotus-fuse-cord--burning {
+  animation: lotusFuseConsume 1.8s linear forwards;
 }
 
-.chinese-lantern-ribbon-primary {
+.lotus-fuse-cord--consumed {
+  transform: scaleY(0);
+  opacity: 0;
+}
+
+/* Bright glowing ember spark traveling smoothly upward along the fuse over 1.8s */
+.lotus-fuse-spark-rider {
+  will-change: transform, opacity;
+  animation: lotusSparkClimb 1.8s linear forwards;
+}
+
+.lotus-fuse-spark-flicker {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: lotusSparkSizzle 0.22s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Layered silk lotus petals folded tightly when closed, smoothly opening outward when blooming */
+.lotus-petal {
   transform-box: view-box;
-  transform-origin: 130px 258px;
-  animation: chineseLanternRibbonWave 3.8s ease-in-out infinite;
+  transform-origin: 140px 206px;
+  transition: transform 1.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-.chinese-lantern-ribbon-secondary {
-  transform-box: view-box;
-  transform-origin: 130px 258px;
-  animation: chineseLanternRibbonWaveAlt 4.2s ease-in-out infinite;
+.lotus-petal--outer-left {
+  transform: rotate(-10deg);
 }
 
-@keyframes chineseLanternTailSway {
+.lotus-petal--outer-right {
+  transform: rotate(10deg);
+}
+
+.lotus-petal--mid-left {
+  transform: rotate(-6deg);
+}
+
+.lotus-petal--mid-right {
+  transform: rotate(6deg);
+}
+
+.lotus-petal--inner-left {
+  transform: rotate(-2.5deg);
+}
+
+.lotus-petal--inner-right {
+  transform: rotate(2.5deg);
+}
+
+.lotus-petal--back-center {
+  transform: scaleY(0.96);
+}
+
+/* Bloomed open angles */
+.lotus-petals-open .lotus-petal--outer-left {
+  transform: rotate(-58deg);
+}
+
+.lotus-petals-open .lotus-petal--outer-right {
+  transform: rotate(58deg);
+}
+
+.lotus-petals-open .lotus-petal--mid-left {
+  transform: rotate(-36deg);
+}
+
+.lotus-petals-open .lotus-petal--mid-right {
+  transform: rotate(36deg);
+}
+
+.lotus-petals-open .lotus-petal--inner-left {
+  transform: rotate(-18deg);
+}
+
+.lotus-petals-open .lotus-petal--inner-right {
+  transform: rotate(18deg);
+}
+
+.lotus-petals-open .lotus-petal--back-center {
+  transform: scaleY(1.04);
+}
+
+/* Translucent golden silk glow illuminating petals from within as the lotus blooms */
+.lotus-petal-glow-overlay {
+  opacity: 0;
+  transition: opacity 1.35s ease-out;
+  will-change: opacity;
+}
+
+.lotus-petals-open .lotus-petal-glow-overlay {
+  opacity: 1;
+}
+
+/* Radiant golden inner flame burning at the heart of the open lotus */
+.lotus-center-flame-wrap {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transform: scale(0.15);
+  transition:
+    opacity 0.65s ease-out 0.15s,
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+  will-change: transform, opacity;
+}
+
+.lotus-center-flame-wrap--active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.lotus-center-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: lotusCenterFlameFlicker 0.95s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes lotusFuseConsume {
+  0% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  96% {
+    transform: scaleY(0.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes lotusSparkClimb {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  92% {
+    transform: translate3d(0, -106px, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -114px, 0) scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes lotusSparkSizzle {
   0%,
   100% {
-    transform: rotate(-3.2deg);
+    transform: scale(0.92) rotate(-8deg);
+    opacity: 0.88;
   }
   50% {
-    transform: rotate(3.6deg);
+    transform: scale(1.22) rotate(10deg);
+    opacity: 1;
   }
 }
 
-@keyframes chineseLanternRibbonWave {
+@keyframes lotusCenterFlameFlicker {
   0%,
   100% {
-    transform: skewX(-3.5deg) rotate(-2deg);
+    transform: scaleY(1) skewX(-1.3deg);
   }
-  50% {
-    transform: skewX(4.5deg) rotate(3deg);
+  42% {
+    transform: scaleY(1.07) skewX(1.5deg);
+  }
+  75% {
+    transform: scaleY(0.97) skewX(-0.9deg);
   }
 }
 
-@keyframes chineseLanternRibbonWaveAlt {
+@keyframes lotusBuoyantHover {
   0%,
   100% {
-    transform: skewX(3deg) rotate(2.2deg);
+    transform: translate3d(0, 0, 0) rotate(-1.2deg);
   }
   50% {
-    transform: skewX(-4deg) rotate(-2.8deg);
+    transform: translate3d(0, -10px, 0) rotate(1.4deg);
+  }
+}
+
+@keyframes lotusFuseTipPulse {
+  0%,
+  100% {
+    transform: scale(0.86);
+    opacity: 0.48;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.96;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chinese-lantern-tail-group,
-  .chinese-lantern-ribbon-primary,
-  .chinese-lantern-ribbon-secondary {
+  .lotus-lantern-stage--blooming,
+  .lotus-fuse-tip-ring,
+  .lotus-fuse-spark-flicker,
+  .lotus-center-flame {
     animation: none;
   }
 }

@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
 import birthdayGirlPhoto from '../../assets/birthday-girl.jpg';
+import './FramedPortrait.css';
 
 export type PortraitLightingMode = 'candlelight' | 'moonlight' | 'lantern';
 
@@ -8,104 +8,102 @@ export interface FramedPortraitProps {
   readonly className?: string;
 }
 
+function CornerBotanicalFlourish({ className }: { readonly className: string }) {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      className={`easel-corner-flourish ${className}`}
+      fill="none"
+      aria-hidden="true"
+    >
+      {/* Delicate vintage brass scrolled corner vine & tiny botanical rosette */}
+      <path
+        d="M 2 22 C 2 11, 6 4, 22 2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 4 15 C 6 10, 10 6, 15 4"
+        stroke="currentColor"
+        strokeWidth="1.05"
+        strokeOpacity="0.82"
+        strokeLinecap="round"
+      />
+      {/* Tiny corner floral rosette */}
+      <circle cx="5.5" cy="5.5" r="2.2" fill="currentColor" />
+      <circle cx="5.5" cy="5.5" r="0.9" fill="#8b5d1a" />
+      {/* Tiny brass botanical leaves along both moldings */}
+      <path
+        d="M 11 4.5 C 13 2.5, 16.5 2.5, 18.5 4.2 C 16 5.8, 13 6, 11 4.5 Z"
+        fill="currentColor"
+        fillOpacity="0.9"
+      />
+      <path
+        d="M 4.5 11 C 2.5 13, 2.5 16.5, 4.2 18.5 C 5.8 16, 6 13, 4.5 11 Z"
+        fill="currentColor"
+        fillOpacity="0.9"
+      />
+    </svg>
+  );
+}
+
 /**
- * Heirloom brass-and-ivory framed portrait standing on the twilight terrace table,
- * reflecting warm candlelight or saffron lantern light softly across its glass.
+ * Ornate vintage-botanical antique brass tabletop easel frame standing beside
+ * the floral birthday cake on the rustic camp table, angled slightly toward the
+ * cake (-3deg) with engraved corner flourishes, a 4px cream linen mat, diagonal
+ * glass sheen, and a visible rear brass easel kickstand and contact shadow.
  */
 export function FramedPortrait({ lighting, className = '' }: FramedPortraitProps) {
   const isWarm = lighting === 'candlelight' || lighting === 'lantern';
 
   const glowColor =
     lighting === 'lantern'
-      ? 'rgba(248, 178, 66, 0.42)'
+      ? 'rgba(248, 178, 66, 0.36)'
       : lighting === 'candlelight'
-        ? 'rgba(246, 194, 96, 0.36)'
-        : 'rgba(150, 180, 232, 0.18)';
+        ? 'rgba(246, 194, 96, 0.32)'
+        : 'rgba(150, 180, 232, 0.16)';
 
   return (
-    <motion.figure
-      initial={{ opacity: 0, y: 14, rotate: -2.2 }}
-      animate={{ opacity: 1, y: 0, rotate: -1.8 }}
-      transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-      className={`relative flex flex-col items-center select-none ${className}`}
-    >
-      {/* Ambient brass/candlelight halo cast behind the portrait frame */}
-      <motion.div
+    <figure className={`easel-portrait-figure ${className}`}>
+      {/* Ambient candlelight halo cast behind the antique brass frame */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-3 rounded-3xl blur-2xl"
-        animate={{
+        className={`easel-portrait-halo ${isWarm ? 'easel-portrait-halo--warm' : ''}`}
+        style={{
           backgroundColor: glowColor,
-          opacity: isWarm ? [0.65, 0.92, 0.72] : 0.45,
+          opacity: isWarm ? 0.78 : 0.42,
         }}
-        transition={
-          isWarm
-            ? { duration: 2.8, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 0.9 }
-        }
       />
 
-      {/* Outer Gilded Antique-Brass Frame */}
-      <div className="relative z-10 rounded-[1.15rem] bg-gradient-to-br from-[#fae7b8] via-[#b98532] to-[#6b4413] p-[3px] shadow-[0_18px_38px_rgba(0,0,0,0.72),0_0_24px_rgba(212,166,84,0.28)]">
-        {/* Inner Ivory-Parchment Mat */}
-        <div className="relative rounded-[0.98rem] bg-gradient-to-b from-[#f6eedb] to-[#e4d5b6] p-2 sm:p-2.5">
-          {/* Corner decorative brass pins */}
-          <span
-            className="pointer-events-none absolute left-1.5 top-1.5 h-1 w-1 rounded-full bg-brass-600/70"
-            aria-hidden="true"
-          />
-          <span
-            className="pointer-events-none absolute right-1.5 top-1.5 h-1 w-1 rounded-full bg-brass-600/70"
-            aria-hidden="true"
-          />
-          <span
-            className="pointer-events-none absolute bottom-1.5 left-1.5 h-1 w-1 rounded-full bg-brass-600/70"
-            aria-hidden="true"
-          />
-          <span
-            className="pointer-events-none absolute bottom-1.5 right-1.5 h-1 w-1 rounded-full bg-brass-600/70"
-            aria-hidden="true"
-          />
+      {/* Visible rear brass easel kickstand leg & backward tabletop shadow */}
+      <div aria-hidden="true" className="easel-kickstand-leg" />
+      <div aria-hidden="true" className="easel-kickstand-shadow" />
 
-          {/* Recessed Portrait Window */}
-          <div className="relative h-28 w-20 overflow-hidden rounded-[0.5rem] border border-brass-600/45 bg-twilight-950 shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)] sm:h-44 sm:w-32">
-            <img
-              src={birthdayGirlPhoto}
-              alt="Framed birthday portrait"
-              className="h-full w-full object-cover object-top"
-            />
+      {/* Outer burnished-gold & warm-bronze beveled molding */}
+      <div className="easel-brass-molding">
+        <CornerBotanicalFlourish className="easel-corner-flourish--tl" />
+        <CornerBotanicalFlourish className="easel-corner-flourish--tr" />
+        <CornerBotanicalFlourish className="easel-corner-flourish--bl" />
+        <CornerBotanicalFlourish className="easel-corner-flourish--br" />
 
-            {/* Subtle warm candlelight reflection sweeping across the frame glass */}
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(125deg, rgba(255, 240, 200, 0.26) 0%, rgba(255, 214, 130, 0.08) 38%, transparent 62%)',
-              }}
-              animate={{
-                opacity: isWarm ? [0.5, 0.88, 0.58] : 0.25,
-              }}
-              transition={
-                isWarm
-                  ? { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
-                  : { duration: 0.8 }
-              }
-            />
-
-            {/* Warm edge vignette to harmonize portrait with midnight terrace */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 shadow-[inset_0_0_22px_rgba(12,8,18,0.45)]"
-            />
+        <div className="easel-bronze-bevel">
+          {/* Warm cream linen mat framing a widened, backlit portrait aperture */}
+          <div className="easel-linen-mat">
+            <div className="easel-photo-window">
+              <img
+                src={birthdayGirlPhoto}
+                alt="Framed birthday portrait on the camp table"
+                className="easel-photo-img"
+              />
+              <div aria-hidden="true" className="easel-photo-backlight-rim" />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Brass easel base shadow resting on the terrace table */}
-      <div
-        aria-hidden="true"
-        className="mt-1 h-2 w-20 rounded-full bg-black/55 blur-sm sm:w-28"
-      />
-    </motion.figure>
+      {/* Soft warm contact shadow beneath the easel frame */}
+      <div aria-hidden="true" className="easel-contact-shadow" />
+    </figure>
   );
 }

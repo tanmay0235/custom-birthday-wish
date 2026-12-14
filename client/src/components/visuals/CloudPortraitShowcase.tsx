@@ -278,11 +278,15 @@ export function CloudPortraitShowcase() {
             </motion.div>
           ))}
 
-          {/* Back Cloud Layer 1 (Left Dusk Indigo with warm firework rim highlight) */}
+          {/* Back Cloud Layer 1 — Parts softly leftward on entrance to unveil the medallion */}
           <motion.div
             className="cloud-layer cloud-layer--back-left"
-            animate={{ x: [-16, 16, -16] }}
-            transition={{ duration: 13.5, repeat: Infinity, ease: 'easeInOut' }}
+            initial={{ x: 46, opacity: 0 }}
+            animate={{ x: [-16, 16, -16], opacity: 1 }}
+            transition={{
+              opacity: { duration: 1.1, ease: 'easeOut' },
+              x: { duration: 13.5, repeat: Infinity, ease: 'easeInOut' },
+            }}
           >
             <TwilightCloudSvg
               gradientId={`cloud-bg-l-${uid}`}
@@ -291,11 +295,15 @@ export function CloudPortraitShowcase() {
             />
           </motion.div>
 
-          {/* Back Cloud Layer 2 (Right Twilight Indigo) */}
+          {/* Back Cloud Layer 2 — Parts softly rightward on entrance to unveil the medallion */}
           <motion.div
             className="cloud-layer cloud-layer--back-right"
-            animate={{ x: [16, -16, 16] }}
-            transition={{ duration: 11.8, repeat: Infinity, ease: 'easeInOut' }}
+            initial={{ x: -46, opacity: 0 }}
+            animate={{ x: [16, -16, 16], opacity: 1 }}
+            transition={{
+              opacity: { duration: 1.1, ease: 'easeOut' },
+              x: { duration: 11.8, repeat: Infinity, ease: 'easeInOut' },
+            }}
           >
             <TwilightCloudSvg
               gradientId={`cloud-bg-r-${uid}`}
