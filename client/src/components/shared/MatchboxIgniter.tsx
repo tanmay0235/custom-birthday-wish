@@ -66,11 +66,13 @@ const SCRAPE_SPARKS: readonly SparkSpec[] = [
   { id: 4, dx: 12, dy: 16, size: 3, color: '#fff7d6' },
 ];
 
-/** User must traverse at least 80% of the friction strip's length in one continuous pass */
-const MIN_STRIP_SPAN_RATIO = 0.8;
+/** User must traverse at least 75% of the friction strip's length in one continuous pass */
+const MIN_STRIP_SPAN_RATIO = 0.75;
 /** Minimum brisk strike velocity (px/sec) during the friction strip pass */
-const MIN_STRIKE_VELOCITY_PX_PER_SEC = 135;
-const INCOMPLETE_SWIPE_HINT = 'Swipe completely across the strip — try again.';
+const MIN_STRIKE_VELOCITY_PX_PER_SEC = 120;
+/** Extra downward clearance so the wooden shaft can pass below the tray while the tip sweeps the strip */
+const MATCH_SHAFT_BOTTOM_CLEARANCE_PX = 96;
+const INCOMPLETE_SWIPE_HINT = 'Swipe across the strip — try again.';
 
 function rectsOverlap(a: DOMRect, b: DOMRect, padPx: number): boolean {
   return (
@@ -100,7 +102,7 @@ function createEmptyGesture(): StrikeGestureState {
  * Reusable interactive vintage Nepali matchbox & strike component.
  * Used across both Stage 3 (individual birthday candle wicks) and Stage 4 (sky lantern fuel cell):
  * 1. Tracks the match tip's continuous drag span (`minPos` -> `maxPos`) along the friction strip.
- *    Emits friction sparks while scraping and ignites ONLY after traversing >= 80% of the strip
+ *    Emits friction sparks while scraping and ignites after traversing >= 75% of the strip
  *    at brisk strike velocity in one continuous pass.
  * 2. Incomplete swipes smoothly spring the unlit matchstick back to its resting slot with a hint.
  * 3. Once lit, one burning match can sequentially ignite every ref in `targetRefs` before fading out.
@@ -120,12 +122,12 @@ export function MatchboxIgniter({
   const [scrapeSpanRatio, setScrapeSpanRatio] = useState<number>(0);
   const [gentleTip, setGentleTip] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [fallbackBounds, setFallbackBounds] = useState<{
+  const [dragConstraintsBox, setDragConstraintsBox] = useState<{
     left: number;
     right: number;
     top: number;
     bottom: number;
-  }>({ left: -220, right: 120, top: -460, bottom: 48 });
+  }>({ left: -220, right: 120, top: -460, bottom: MATCH_SHAFT_BOTTOM_CLEARANCE_PX });
 
   const matchX = useMotionValue(0);
   const matchY = useMotionValue(0);
@@ -138,35 +140,49 @@ export function MatchboxIgniter({
   const ignitedIndicesRef = useRef<Set<number>>(new Set());
   const gestureRef = useRef<StrikeGestureState>(createEmptyGesture());
 
-  // Compute safe mobile viewport fallback bounds whenever no parent dragBoundsRef is supplied
-  useEffect(() => {
-    if (dragBoundsRef) {
-      return undefined;
+  /**
+   * Computes pixel drag bounds relative to the match's resting slot.
+   * Gives extra downward clearance (`MATCH_SHAFT_BOTTOM_CLEARANCE_PX`) so the
+   * 80px wooden shaft can drop below the bottom of a tight `100dvh` mobile screen
+   * while the match head at the top sweeps freely across the friction strip.
+   */
+  const computeDragConstraints = (): void => {
+    const anchor = matchAnchorRef.current;
+    if (!anchor) {
+      return;
     }
 
-    const updateFallbackBounds = (): void => {
-      const anchor = matchAnchorRef.current;
-      if (!anchor) {
-        return;
-      }
-      const rect = anchor.getBoundingClientRect();
-      const pad = 12;
-      setFallbackBounds({
-        left: -(rect.left - pad),
-        right: Math.max(0, window.innerWidth - rect.right - pad),
-        top: -(rect.top - pad),
-        bottom: Math.max(0, window.innerHeight - rect.bottom - pad),
-      });
-    };
+    const anchorRect = anchor.getBoundingClientRect();
+    const boundsRect = dragBoundsRef?.current?.getBoundingClientRect();
+    const minLeft = boundsRect ? boundsRect.left : 0;
+    const maxRight = boundsRect ? boundsRect.right : window.innerWidth;
+    const minTop = boundsRect ? boundsRect.top : 0;
+    const maxBottom = boundsRect ? boundsRect.bottom : window.innerHeight;
+    const pad = 10;
 
-    updateFallbackBounds();
-    window.addEventListener('resize', updateFallbackBounds);
+    setDragConstraintsBox({
+      left: Math.min(0, minLeft - anchorRect.left + pad),
+      right: Math.max(0, maxRight - anchorRect.right - pad),
+      top: Math.min(0, minTop - anchorRect.top + pad),
+      bottom: Math.max(
+        MATCH_SHAFT_BOTTOM_CLEARANCE_PX,
+        maxBottom - anchorRect.bottom + MATCH_SHAFT_BOTTOM_CLEARANCE_PX,
+      ),
+    });
+  };
+
+  useEffect(() => {
+    computeDragConstraints();
+    const rafId = window.requestAnimationFrame(computeDragConstraints);
+    window.addEventListener('resize', computeDragConstraints);
     return () => {
-      window.removeEventListener('resize', updateFallbackBounds);
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', computeDragConstraints);
     };
   }, [dragBoundsRef]);
 
   function handleDragStart(): void {
+    computeDragConstraints();
     setIsDragging(true);
     if (!matchLitRef.current) {
       gestureRef.current = createEmptyGesture();
@@ -207,7 +223,7 @@ export function MatchboxIgniter({
     }
     const tipRect = tipEl.getBoundingClientRect();
 
-    // Step 1: Unlit match — track continuous span along the friction strip (>= 80% + brisk velocity)
+    // Step 1: Unlit match — track continuous span along the friction strip (>= 75% + brisk velocity)
     if (!matchLitRef.current) {
       const stripEl = stripRef.current;
       if (!stripEl) {
@@ -478,7 +494,7 @@ export function MatchboxIgniter({
         >
           <motion.div
             drag={!allIgnited}
-            dragConstraints={dragBoundsRef ?? fallbackBounds}
+            dragConstraints={dragConstraintsBox}
             dragElastic={0.08}
             dragMomentum={false}
             onDragStart={handleDragStart}
