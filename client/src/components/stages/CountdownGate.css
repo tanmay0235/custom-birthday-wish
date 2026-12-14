@@ -1,5 +1,6 @@
 .countdown-gate-page {
   position: relative;
+  min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
   background: #04050a;
@@ -7,10 +8,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1.25rem;
+  justify-content: flex-start;
+  padding: max(1rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
   box-sizing: border-box;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   isolation: isolate;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   transition:
@@ -72,6 +74,7 @@
   position: relative;
   z-index: 2;
   width: 100%;
+  margin-block: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -483,6 +486,7 @@
   z-index: 2;
   width: 100%;
   max-width: 500px;
+  margin-block: auto;
   border-radius: 28px;
   padding: 2.5rem 1.65rem 2.35rem;
   display: flex;
@@ -490,6 +494,24 @@
   align-items: center;
   text-align: center;
   box-sizing: border-box;
+}
+
+@media (max-width: 600px) {
+  .countdown-gate-card {
+    padding: 1.65rem 1.25rem 1.55rem;
+  }
+
+  .countdown-gate-awakening-subline {
+    margin-top: 0.9rem;
+  }
+
+  .countdown-gate-journey {
+    margin-top: 1.1rem;
+  }
+
+  .countdown-gate-action-wrap--awakening {
+    margin-top: 1.25rem;
+  }
 }
 
 .countdown-gate-card--awakening {

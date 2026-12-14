@@ -79,7 +79,7 @@ export function StageRevealTransition({
   }
 
   return (
-    <div className="sanctuary-backdrop relative flex min-h-screen w-full items-center justify-center overflow-hidden px-5 py-12 sm:px-6">
+    <div className="sanctuary-backdrop relative flex min-h-[100vh] min-h-[100dvh] w-full flex-col items-center justify-start overflow-x-hidden overflow-y-auto px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
       {/* Discreet top-right icon-only audio & music toggle */}
       <SoundToggleButton />
 
@@ -163,7 +163,7 @@ export function StageRevealTransition({
       )}
 
       {/* Staggered 4-Beat Typographic Reveal */}
-      <main className="relative z-20 flex w-full max-w-2xl flex-col items-center text-center">
+      <main className="relative z-20 my-auto flex w-full max-w-2xl flex-col items-center text-center">
         {/* Beat 1 — 0.4s */}
         <motion.h1
           initial={{ opacity: 0, y: 18 }}

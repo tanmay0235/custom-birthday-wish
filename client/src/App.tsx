@@ -137,11 +137,13 @@ export default function App() {
 
   if (appState.kind === 'loading') {
     stageView = (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFAFC] px-6 text-center">
-        <SealEmblem sealOrder={1} state="verifying" size="sm" className="mb-5" />
-        <p className="font-serif text-xl italic tracking-wide text-slate-600">
-          Synchronizing the clock…
-        </p>
+      <div className="flex min-h-[100vh] min-h-[100dvh] flex-col items-center justify-start overflow-x-hidden overflow-y-auto bg-[#FAFAFC] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] text-center">
+        <div className="my-auto flex flex-col items-center">
+          <SealEmblem sealOrder={1} state="verifying" size="sm" className="mb-5" />
+          <p className="font-serif text-xl italic tracking-wide text-slate-600">
+            Synchronizing the clock…
+          </p>
+        </div>
       </div>
     );
   } else if (appState.kind === 'countdown_gate') {
@@ -155,8 +157,8 @@ export default function App() {
     );
   } else if (appState.kind === 'error') {
     stageView = (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFC] px-4 py-10">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
+      <div className="flex min-h-[100vh] min-h-[100dvh] flex-col items-center justify-start overflow-x-hidden overflow-y-auto bg-[#FAFAFC] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <div className="my-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
           <h1 className="font-serif text-3xl font-semibold text-slate-900">
             Connection Interrupted
           </h1>

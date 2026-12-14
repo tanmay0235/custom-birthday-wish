@@ -1,8 +1,68 @@
+/* Stage 3 & Stage 4 Dynamic Viewport Shell (never clips top headings on short mobile screens) */
+.ceremony-stage-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: clamp(0.6rem, 2vh, 1.1rem);
+  box-sizing: border-box;
+}
+
+.ceremony-stage-header {
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 2.75rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.ceremony-stage-body {
+  position: relative;
+  z-index: 20;
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.6rem, 2vh, 1.1rem);
+  padding: 0.25rem 1rem max(1.1rem, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.ceremony-lantern-slot {
+  display: flex;
+  min-height: 245px;
+  width: 100%;
+  max-width: 255px;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 0.25rem;
+}
+
+.ceremony-controls-tray {
+  position: relative;
+  z-index: 30;
+  width: 100%;
+  max-width: 28rem;
+}
+
 .terrace-ceremony-heading-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: clamp(1.1rem, 3.5vh, 1.9rem);
+  margin-bottom: clamp(0.85rem, 2.8vh, 1.65rem);
 }
 
 .terrace-ceremony-heading {
@@ -359,7 +419,69 @@
   z-index: 3;
 }
 
+@media (max-width: 600px) {
+  .ceremony-stage-header {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-inline: 2.65rem;
+  }
+
+  .ceremony-stage-body {
+    gap: clamp(0.55rem, 1.8vh, 0.95rem);
+    padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+  }
+
+  .terrace-ceremony-heading-wrap {
+    margin-bottom: clamp(0.45rem, 1.5vh, 0.85rem);
+  }
+
+  .terrace-ceremony-heading {
+    font-size: clamp(1.42rem, 5.2vw, 1.95rem);
+    line-height: 1.18;
+  }
+
+  .terrace-ceremony-divider {
+    margin-top: 0.4rem;
+  }
+
+  .terrace-ceremony-prompt {
+    font-size: clamp(0.98rem, 3.5vw, 1.25rem);
+    line-height: 1.3;
+  }
+
+  .stage4-prompt-subline {
+    font-size: clamp(0.92rem, 3vw, 1.08rem);
+  }
+
+  .camp-tabletop-cake-slot {
+    min-height: 168px;
+    max-width: 174px;
+  }
+
+  .camp-wooden-table {
+    height: 3.35rem;
+    margin-top: -1.1rem;
+  }
+
+  .ceremony-lantern-slot {
+    min-height: 205px;
+    max-width: 215px;
+  }
+}
+
 @media (min-width: 640px) {
+  .ceremony-stage-header {
+    padding: max(1.75rem, env(safe-area-inset-top)) 1.5rem 0;
+  }
+
+  .ceremony-stage-body {
+    padding: 0.5rem 1.5rem max(1.75rem, env(safe-area-inset-bottom));
+  }
+
+  .ceremony-lantern-slot {
+    min-height: 320px;
+    max-width: 300px;
+  }
+
   .camp-tabletop-stage {
     gap: 1.45rem;
   }

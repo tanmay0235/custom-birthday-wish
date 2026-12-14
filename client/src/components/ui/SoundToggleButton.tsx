@@ -20,7 +20,7 @@ export function SoundToggleButton() {
   }
 
   return (
-    <div className="fixed right-3 top-3 z-40 sm:right-5 sm:top-5">
+    <div className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 sm:right-5 sm:top-[max(1.25rem,env(safe-area-inset-top))]">
       <button
         type="button"
         onClick={handleToggle}

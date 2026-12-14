@@ -100,6 +100,23 @@
   will-change: transform;
 }
 
+@media (max-width: 600px) {
+  .matchbox-igniter-tray {
+    padding: 0.65rem 0.75rem 0.7rem;
+  }
+
+  .matchbox-igniter-prompt {
+    margin-bottom: 0.4rem;
+    font-size: 0.96rem;
+    line-height: 1.25;
+  }
+
+  .matchbox-igniter-feedback {
+    min-height: 1.15rem;
+    margin-top: 0.15rem;
+  }
+}
+
 @media (min-width: 640px) {
   .matchbox-igniter-prompt {
     font-size: 1.18rem;

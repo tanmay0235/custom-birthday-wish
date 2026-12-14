@@ -516,7 +516,7 @@ export function TwilightCeremonyStage({
   return (
     <div
       ref={stageBoundsRef}
-      className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden"
+      className="ceremony-stage-root"
       style={{
         background:
           'linear-gradient(180deg, #070a1d 0%, #111234 38%, #251b45 70%, #1b141a 100%)',
@@ -573,19 +573,19 @@ export function TwilightCeremonyStage({
       <SoundToggleButton />
 
       {/* Upper Night-Sky Heading & Prompt Layer (Beat 2 unveils heading, Beat 4 unveils action prompt) */}
-      <header className="relative z-20 mx-auto flex w-full max-w-3xl flex-col items-center px-5 pt-6 text-center sm:pt-8">
+      <header className="ceremony-stage-header">
         <AnimatePresence mode="wait">
           {step === 'lantern_released' ? (
             <div
               key="final-blessing"
-              className="mt-2 flex flex-col items-center sm:mt-5"
+              className="mt-1 flex flex-col items-center sm:mt-4"
             >
               {/* Step 1: Celebratory "Happy Birthday Dear" entrance */}
               <motion.p
                 initial={{ opacity: 0, y: 20, scale: 0.94 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 1.0, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                className="font-serif text-4xl font-bold tracking-wide text-[#fff7df] drop-shadow-[0_4px_28px_rgba(246,196,92,0.8)] sm:text-5xl"
+                className="font-serif text-3xl font-bold tracking-wide text-[#fff7df] drop-shadow-[0_4px_28px_rgba(246,196,92,0.8)] sm:text-5xl"
               >
                 Happy Birthday Dear
               </motion.p>
@@ -595,14 +595,14 @@ export function TwilightCeremonyStage({
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 1.15, delay: 1.85, ease: [0.22, 1, 0.36, 1] }}
-                className="mt-3 flex flex-col items-center"
+                className="mt-2 flex flex-col items-center sm:mt-3"
               >
-                <h1 className="max-w-xl font-serif text-xl font-medium italic leading-snug tracking-wide text-[#fff7e2]/95 drop-shadow-[0_4px_20px_rgba(0,0,0,0.75)] sm:text-3xl sm:leading-snug">
+                <h1 className="max-w-xl font-serif text-lg font-medium italic leading-snug tracking-wide text-[#fff7e2]/95 drop-shadow-[0_4px_20px_rgba(0,0,0,0.75)] sm:text-3xl sm:leading-snug">
                   &ldquo;May your wish come true, and may your life get filled with uncounted
                   number of joys.&rdquo;
                 </h1>
                 <div
-                  className="mt-3.5 flex w-40 items-center justify-center gap-3"
+                  className="mt-2.5 flex w-40 items-center justify-center gap-3 sm:mt-3.5"
                   aria-hidden="true"
                 >
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-brass-200/75" />
@@ -615,13 +615,13 @@ export function TwilightCeremonyStage({
             /* Stage 4: Centered "Close your eyes and make a wish" docks smoothly to top after 2.5s */
             <div
               key="stage4-wish-header"
-              className="flex min-h-[6rem] flex-col items-center"
+              className="flex min-h-[4.75rem] flex-col items-center sm:min-h-[6rem]"
             >
               <motion.div
-                initial={{ opacity: 0, y: '34vh', scale: 1.18 }}
+                initial={{ opacity: 0, y: '28vh', scale: 1.15 }}
                 animate={
                   step === 'wish_interlude'
-                    ? { opacity: 1, y: '32vh', scale: 1.18 }
+                    ? { opacity: 1, y: '26vh', scale: 1.15 }
                     : { opacity: 1, y: 0, scale: 1 }
                 }
                 transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
@@ -671,7 +671,7 @@ export function TwilightCeremonyStage({
           ) : (
             <div
               key="camp-ceremony-header"
-              className="flex min-h-[5.5rem] flex-col items-center"
+              className="flex min-h-[4.5rem] flex-col items-center sm:min-h-[5.5rem]"
             >
               {/* Beat 2 (1.2s+): Bold decorative cursive heading with generous breathing room & muted-gold divider */}
               {introBeat >= 2 && (
@@ -723,17 +723,17 @@ export function TwilightCeremonyStage({
       </header>
 
       {/* Middle & Lower Foreground Scene: Stage 3 Camp Table -> Stage 4 Open Clearing Lantern -> Cloud Portrait Finale */}
-      <section className="relative z-20 mt-auto flex w-full flex-col items-center px-4 pb-6 pt-2 sm:px-6 sm:pb-8">
+      <section className="ceremony-stage-body">
         {step === 'lantern_released' ? (
           <CloudPortraitShowcase />
         ) : step === 'wish_interlude' ? null : !showingCake ? (
-          /* Stage 4 Beat 2 & 3: Traditional Chinese Sky Lantern centered cleanly above the open bonfire clearing */
+          /* Stage 4 Beat 2 & 3: Blooming Lotus Sky Lantern centered cleanly above the open bonfire clearing */
           <motion.div
             key="clearing-lantern-centerpiece"
             initial={{ opacity: 0, y: 22, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            className="flex min-h-[250px] w-full max-w-[260px] items-center justify-center pb-2 sm:min-h-[320px] sm:max-w-[300px]"
+            className="ceremony-lantern-slot"
           >
             <SkyLanternSvg
               state={lanternVisualState}
@@ -919,7 +919,7 @@ export function TwilightCeremonyStage({
         ) : null}
 
         {/* Sequential Ceremony Controls Tray — Beat 4 (3.8s+) slides MatchboxIgniter upward from bottom edge */}
-        <div className="relative z-30 mt-4 w-full max-w-md">
+        <div className="ceremony-controls-tray">
           {/* SUB-STEP A: Shared MatchboxIgniter for Individual Birthday Candle Wicks */}
           {step === 'light_candles' && introBeat >= 4 && (
             <motion.div
