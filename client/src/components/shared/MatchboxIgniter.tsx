@@ -117,6 +117,8 @@ export function MatchboxIgniter({
 }: MatchboxIgniterProps) {
   const [matchLit, setMatchLit] = useState<boolean>(false);
   const [allIgnited, setAllIgnited] = useState<boolean>(false);
+  const [isAutoPlaying, setIsAutoPlaying] = useState<boolean>(false);
+  const [autoStatusLabel, setAutoStatusLabel] = useState<string | null>(null);
   const [sparkKey, setSparkKey] = useState<number>(0);
   const [scrapeBurst, setScrapeBurst] = useState<ScrapeSparkBurst | null>(null);
   const [scrapeSpanRatio, setScrapeSpanRatio] = useState<number>(0);
@@ -131,59 +133,87 @@ export function MatchboxIgniter({
 
   const matchX = useMotionValue(0);
   const matchY = useMotionValue(0);
+  const matchRotate = useMotionValue(0);
 
   const stripRef = useRef<HTMLDivElement | null>(null);
   const matchTipRef = useRef<HTMLDivElement | null>(null);
   const matchAnchorRef = useRef<HTMLDivElement | null>(null);
   const matchLitRef = useRef<boolean>(false);
   const allIgnitedRef = useRef<boolean>(false);
+  const isAutoPlayingRef = useRef<boolean>(false);
+  const unmountedRef = useRef<boolean>(false);
   const ignitedIndicesRef = useRef<Set<number>>(new Set());
   const gestureRef = useRef<StrikeGestureState>(createEmptyGesture());
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
 
   /**
    * Computes pixel drag bounds relative to the match's resting slot.
    * Gives extra downward clearance (`MATCH_SHAFT_BOTTOM_CLEARANCE_PX`) so the
    * 80px wooden shaft can drop below the bottom of a tight `100dvh` mobile screen
    * while the match head at the top sweeps freely across the friction strip.
+   * Never called during `onDragStart` so Framer Motion's active drag is never interrupted.
    */
-  const computeDragConstraints = (): void => {
-    const anchor = matchAnchorRef.current;
-    if (!anchor) {
-      return;
-    }
-
-    const anchorRect = anchor.getBoundingClientRect();
-    const boundsRect = dragBoundsRef?.current?.getBoundingClientRect();
-    const minLeft = boundsRect ? boundsRect.left : 0;
-    const maxRight = boundsRect ? boundsRect.right : window.innerWidth;
-    const minTop = boundsRect ? boundsRect.top : 0;
-    const maxBottom = boundsRect ? boundsRect.bottom : window.innerHeight;
-    const pad = 10;
-
-    setDragConstraintsBox({
-      left: Math.min(0, minLeft - anchorRect.left + pad),
-      right: Math.max(0, maxRight - anchorRect.right - pad),
-      top: Math.min(0, minTop - anchorRect.top + pad),
-      bottom: Math.max(
-        MATCH_SHAFT_BOTTOM_CLEARANCE_PX,
-        maxBottom - anchorRect.bottom + MATCH_SHAFT_BOTTOM_CLEARANCE_PX,
-      ),
-    });
-  };
-
   useEffect(() => {
-    computeDragConstraints();
-    const rafId = window.requestAnimationFrame(computeDragConstraints);
-    window.addEventListener('resize', computeDragConstraints);
+    const updateDragConstraints = (): void => {
+      const anchor = matchAnchorRef.current;
+      if (!anchor) {
+        return;
+      }
+
+      const anchorRect = anchor.getBoundingClientRect();
+      const boundsRect = dragBoundsRef?.current?.getBoundingClientRect();
+      const minLeft = boundsRect ? boundsRect.left : 0;
+      const maxRight = boundsRect ? boundsRect.right : window.innerWidth;
+      const minTop = boundsRect ? boundsRect.top : 0;
+      const maxBottom = boundsRect ? boundsRect.bottom : window.innerHeight;
+      const pad = 10;
+
+      const next = {
+        left: Math.round(Math.min(0, minLeft - anchorRect.left + pad)),
+        right: Math.round(Math.max(0, maxRight - anchorRect.right - pad)),
+        top: Math.round(Math.min(0, minTop - anchorRect.top + pad)),
+        bottom: Math.round(
+          Math.max(
+            MATCH_SHAFT_BOTTOM_CLEARANCE_PX,
+            maxBottom - anchorRect.bottom + MATCH_SHAFT_BOTTOM_CLEARANCE_PX,
+          ),
+        ),
+      };
+
+      setDragConstraintsBox((prev) =>
+        prev.left === next.left &&
+        prev.right === next.right &&
+        prev.top === next.top &&
+        prev.bottom === next.bottom
+          ? prev
+          : next,
+      );
+    };
+
+    updateDragConstraints();
+    const rafId = window.requestAnimationFrame(updateDragConstraints);
+    // Re-measure once after the 0.72s slide-in entrance completes so bounds reflect final resting position
+    const settleTimer = window.setTimeout(updateDragConstraints, 820);
+    window.addEventListener('resize', updateDragConstraints);
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', computeDragConstraints);
+      window.clearTimeout(settleTimer);
+      window.removeEventListener('resize', updateDragConstraints);
     };
   }, [dragBoundsRef]);
 
   function handleDragStart(): void {
-    computeDragConstraints();
+    if (isAutoPlayingRef.current) {
+      return;
+    }
     setIsDragging(true);
+    void animate(matchRotate, -14, { duration: 0.16, ease: 'easeOut' });
     if (!matchLitRef.current) {
       gestureRef.current = createEmptyGesture();
       setScrapeSpanRatio(0);
@@ -192,7 +222,11 @@ export function MatchboxIgniter({
   }
 
   function handleDragEnd(): void {
+    if (isAutoPlayingRef.current) {
+      return;
+    }
     setIsDragging(false);
+    void animate(matchRotate, 0, { duration: 0.22, ease: 'easeOut' });
 
     // If the user released before completing a full brisk strike, spring the match smoothly home
     if (!matchLitRef.current) {
@@ -209,11 +243,208 @@ export function MatchboxIgniter({
     }
   }
 
+  function waitMs(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  /**
+   * Computes the target (x, y) motion values needed to place the match tip
+   * directly on viewport coordinates `(destClientX, destClientY)`.
+   */
+  function computeMotionTargetForTip(
+    destClientX: number,
+    destClientY: number,
+  ): { readonly x: number; readonly y: number } | null {
+    const tipEl = matchTipRef.current;
+    if (!tipEl) {
+      return null;
+    }
+    const tipRect = tipEl.getBoundingClientRect();
+    const tipCenterX = tipRect.left + tipRect.width * 0.5;
+    const tipCenterY = tipRect.top + tipRect.height * 0.5;
+    return {
+      x: matchX.get() + (destClientX - tipCenterX),
+      y: matchY.get() + (destClientY - tipCenterY),
+    };
+  }
+
+  /**
+   * Slow, smooth automated strike-and-light choreography for users on touchpads
+   * or mobile devices who prefer a single tap over manual dragging.
+   * Works seamlessly for both Stage 3 (multi-candle wicks) and Stage 4 (lotus fuse-tail),
+   * picking up cleanly if the match or some targets were already lit manually.
+   */
+  async function handleAutoLight(): Promise<void> {
+    if (isAutoPlayingRef.current || allIgnitedRef.current) {
+      return;
+    }
+
+    isAutoPlayingRef.current = true;
+    setIsAutoPlaying(true);
+    setIsDragging(false);
+    setGentleTip(null);
+
+    try {
+      // Phase 1: If unlit, glide smoothly to the friction strip and strike slowly down
+      if (!matchLitRef.current) {
+        setAutoStatusLabel('Striking the match gently…');
+        const stripEl = stripRef.current;
+        if (stripEl) {
+          const stripRect = stripEl.getBoundingClientRect();
+          const stripCenterX = stripRect.left + stripRect.width * 0.5;
+          const stripTopY = stripRect.top + stripRect.height * 0.08;
+          const stripBottomY = stripRect.top + stripRect.height * 0.92;
+
+          // Step 1A: Lift and position match tip at top of strike strip
+          const startPos = computeMotionTargetForTip(stripCenterX, stripTopY);
+          if (startPos && !unmountedRef.current) {
+            await Promise.all([
+              animate(matchX, startPos.x, { duration: 0.68, ease: [0.22, 1, 0.36, 1] }),
+              animate(matchY, startPos.y, { duration: 0.68, ease: [0.22, 1, 0.36, 1] }),
+              animate(matchRotate, -16, { duration: 0.62, ease: 'easeOut' }),
+            ]);
+          }
+
+          if (unmountedRef.current) {
+            return;
+          }
+          await waitMs(180);
+
+          // Step 1B: Smooth continuous downward strike across the phosphorus strip
+          const endPos = computeMotionTargetForTip(stripCenterX, stripBottomY);
+          if (endPos && !unmountedRef.current) {
+            let emittedMidSpark = false;
+            let emittedLowSpark = false;
+            const startYVal = matchY.get();
+            const deltaY = Math.max(1, endPos.y - startYVal);
+
+            await Promise.all([
+              animate(matchX, endPos.x, { duration: 0.78, ease: [0.35, 0, 0.25, 1] }),
+              animate(matchY, endPos.y, {
+                duration: 0.78,
+                ease: [0.35, 0, 0.25, 1],
+                onUpdate: (latestY) => {
+                  if (unmountedRef.current) {
+                    return;
+                  }
+                  const progress = clamp01((latestY - startYVal) / deltaY);
+                  setScrapeSpanRatio(progress * MIN_STRIP_SPAN_RATIO);
+                  if (!emittedMidSpark && progress >= 0.38) {
+                    emittedMidSpark = true;
+                    setScrapeBurst({ key: Math.round(performance.now()), topPct: 42 });
+                  } else if (!emittedLowSpark && progress >= 0.72) {
+                    emittedLowSpark = true;
+                    setScrapeBurst({ key: Math.round(performance.now()) + 1, topPct: 74 });
+                  }
+                },
+              }),
+            ]);
+          }
+        }
+
+        if (unmountedRef.current) {
+          return;
+        }
+
+        // Ignite the match tip with sparks & friction scratch audio
+        matchLitRef.current = true;
+        setMatchLit(true);
+        setScrapeSpanRatio(1);
+        setSparkKey((prev) => prev + 1);
+        playMatchScratchSound();
+        onMatchLitChange?.(true);
+
+        // Hold gently so the viewer sees the flame bloom steadily
+        void animate(matchRotate, -8, { duration: 0.45, ease: 'easeOut' });
+        await waitMs(560);
+      }
+
+      if (unmountedRef.current) {
+        return;
+      }
+
+      // Phase 2: Guide the burning match slowly to every unlit target in order
+      const targetCount = targetRefs.length;
+      setAutoStatusLabel(
+        targetCount > 1 ? 'Lighting each candle one by one…' : 'Guiding the flame to the lamp…',
+      );
+
+      let movedCount = 0;
+      for (let index = 0; index < targetCount; index += 1) {
+        if (unmountedRef.current) {
+          return;
+        }
+        if (ignitedIndicesRef.current.has(index)) {
+          continue;
+        }
+
+        const targetEl = targetRefs[index]?.current;
+        if (!targetEl) {
+          continue;
+        }
+
+        const targetRect = targetEl.getBoundingClientRect();
+        const destX = targetRect.left + targetRect.width * 0.5;
+        const destY = targetRect.top + targetRect.height * 0.5;
+        const moveTarget = computeMotionTargetForTip(destX, destY);
+
+        if (moveTarget) {
+          const travelDuration = movedCount === 0 ? 1.05 : 0.78;
+          await Promise.all([
+            animate(matchX, moveTarget.x, {
+              duration: travelDuration,
+              ease: [0.22, 1, 0.36, 1],
+            }),
+            animate(matchY, moveTarget.y, {
+              duration: travelDuration,
+              ease: [0.22, 1, 0.36, 1],
+            }),
+            animate(matchRotate, movedCount % 2 === 0 ? -12 : -7, {
+              duration: travelDuration,
+              ease: 'easeInOut',
+            }),
+          ]);
+        }
+
+        if (unmountedRef.current) {
+          return;
+        }
+
+        // Brief tactile pause as the flame kisses the wick / fuse tip
+        await waitMs(260);
+        if (unmountedRef.current) {
+          return;
+        }
+
+        ignitedIndicesRef.current.add(index);
+        onIgniteTarget(index);
+        movedCount += 1;
+
+        // Pause softly after each flame blooms before moving to the next target
+        await waitMs(index < targetCount - 1 ? 460 : 380);
+      }
+
+      if (!unmountedRef.current && ignitedIndicesRef.current.size >= targetCount) {
+        allIgnitedRef.current = true;
+        setAllIgnited(true);
+        onMatchLitChange?.(false);
+      }
+    } finally {
+      if (!unmountedRef.current) {
+        isAutoPlayingRef.current = false;
+        setIsAutoPlaying(false);
+        setAutoStatusLabel(null);
+      }
+    }
+  }
+
   function handleMatchDrag(
     _event: MouseEvent | TouchEvent | PointerEvent,
     info: PanInfo,
   ): void {
-    if (allIgnitedRef.current) {
+    if (allIgnitedRef.current || isAutoPlayingRef.current) {
       return;
     }
 
@@ -322,10 +553,13 @@ export function MatchboxIgniter({
       animate={allIgnited ? { opacity: 0, y: 14, scale: 0.94 } : { opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 20, scale: 0.94 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="matchbox-igniter-tray"
+      className="matchbox-igniter-tray select-none"
+      onContextMenu={(event) => event.preventDefault()}
     >
       {/* Dynamic Tactile Instruction */}
-      <p className="matchbox-igniter-prompt">{matchLit ? litPrompt : unlitPrompt}</p>
+      <p className="matchbox-igniter-prompt">
+        {autoStatusLabel ?? (matchLit ? litPrompt : unlitPrompt)}
+      </p>
 
       {/* Matchbox + Draggable Matchstick Interactive Tray */}
       <div className="relative flex w-full items-center justify-center gap-5 py-2 sm:gap-8">
@@ -493,16 +727,19 @@ export function MatchboxIgniter({
           className="relative flex h-[116px] w-16 items-center justify-center sm:h-[124px] sm:w-20"
         >
           <motion.div
-            drag={!allIgnited}
+            drag={!allIgnited && !isAutoPlaying}
             dragConstraints={dragConstraintsBox}
             dragElastic={0.08}
             dragMomentum={false}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onDrag={handleMatchDrag}
-            whileDrag={{ scale: 1.08, rotate: -14 }}
-            className="relative z-50 flex cursor-grab flex-col items-center p-2 touch-none active:cursor-grabbing"
-            style={{ x: matchX, y: matchY, touchAction: 'none' }}
+            onContextMenu={(event) => event.preventDefault()}
+            whileDrag={{ scale: 1.08 }}
+            className={`relative z-50 flex h-full w-full select-none flex-col items-center justify-center touch-none ${
+              isAutoPlaying ? 'pointer-events-none' : 'cursor-grab active:cursor-grabbing'
+            }`}
+            style={{ x: matchX, y: matchY, rotate: matchRotate, touchAction: 'none' }}
             aria-label={matchLit ? litPrompt : unlitPrompt}
           >
             {/* Match Tip Hitbox + Calm, Steady Layered Teardrop Flame */}
@@ -571,7 +808,7 @@ export function MatchboxIgniter({
             {/* Cedar wooden matchstick shaft */}
             <div className="h-20 w-1.5 rounded-b-sm bg-gradient-to-r from-[#c79a63] via-[#edd09f] to-[#a77842] shadow-[0_4px_10px_rgba(0,0,0,0.45)]" />
 
-            {!matchLit && !isDragging && (
+            {!matchLit && !isDragging && !isAutoPlaying && (
               <motion.span
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-1 rounded-full border border-brass-300/40"
@@ -581,7 +818,7 @@ export function MatchboxIgniter({
             )}
           </motion.div>
 
-          {!matchLit && !isDragging && (
+          {!matchLit && !isDragging && !isAutoPlaying && (
             <span className="pointer-events-none absolute -bottom-1 whitespace-nowrap text-[10px] font-medium tracking-[0.16em] text-brass-300/80 uppercase">
               Drag Me
             </span>
@@ -589,21 +826,36 @@ export function MatchboxIgniter({
         </div>
       </div>
 
-      {/* Incomplete-swipe hint */}
-      <div className="matchbox-igniter-feedback" role="status" aria-live="polite">
-        <AnimatePresence mode="wait">
-          {gentleTip && !matchLit && (
-            <motion.p
-              key="gentle-tip"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="matchbox-igniter-hint"
-            >
-              {gentleTip}
-            </motion.p>
-          )}
-        </AnimatePresence>
+      {/* Incomplete-swipe hint & accessible one-click auto-light fallback */}
+      <div className="matchbox-igniter-footer">
+        <div className="matchbox-igniter-feedback" role="status" aria-live="polite">
+          <AnimatePresence mode="wait">
+            {gentleTip && !matchLit && !isAutoPlaying && (
+              <motion.p
+                key="gentle-tip"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="matchbox-igniter-hint"
+              >
+                {gentleTip}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {!allIgnited && (
+          <button
+            type="button"
+            onClick={() => void handleAutoLight()}
+            disabled={isAutoPlaying}
+            className="matchbox-auto-btn"
+          >
+            {isAutoPlaying
+              ? 'Lighting automatically…'
+              : 'Facing issues? Click here to light automatically ✨'}
+          </button>
+        )}
       </div>
     </motion.div>
   );
